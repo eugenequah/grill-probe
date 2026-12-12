@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1c1917">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>Probe</title>
+<style>
+  :root{--bg:#1c1917;--card:#292524;--line:#44403c;--txt:#f5f5f4;--mut:#a8a29e;--meat:#f97316;--oven:#60a5fa;--ok:#22c55e;--warn:#eab308;--bad:#ef4444}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Roboto,sans-serif;background:var(--bg);color:var(--txt);padding:12px 12px 90px}
+  h2{font-size:15px;margin:0 0 8px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+  .card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .grow{flex:1}
+  button{background:#57534e;color:var(--txt);border:0;border-radius:10px;padding:12px 14px;font-size:15px;font-weight:600}
+  button.primary{background:var(--meat);color:#1c1917}
+  button.danger{background:var(--bad)}
+  button.small{padding:8px 10px;font-size:13px}
+  select,input,textarea{background:#1c1917;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:15px;width:100%}
+  label{font-size:13px;color:var(--mut);display:block;margin:8px 0 4px}
+  .big{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .temp{background:#1c1917;border-radius:12px;padding:12px;text-align:center}
+  .temp .v{font-size:44px;font-weight:700;line-height:1.1}
+  .temp .l{font-size:13px;color:var(--mut)}
+  .meat .v{color:var(--meat)} .oven .v{color:var(--oven)}
+  .status{font-size:13px;color:var(--mut)}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--bad);margin-right:6px}
+  .dot.on{background:var(--ok)}
+  .msg{padding:10px 12px;border-radius:10px;margin-top:8px;font-size:15px;line-height:1.35}
+  .msg.ok{background:#14532d} .msg.warn{background:#713f12} .msg.bad{background:#7f1d1d} .msg.info{background:#1e3a5f}
+  canvas{width:100%;height:220px;display:block}
+  nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0c0a09;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+  nav button{flex:1;background:none;border-radius:0;color:var(--mut);padding:16px 0}
+  nav button.act{color:var(--meat)}
+  .hide{display:none!important}
+  .hist{border-bottom:1px solid var(--line);padding:10px 0}
+  .hist:last-child{border:0}
+  .stars button{background:#1c1917;border:1px solid var(--line);padding:8px 0;flex:1}
+  .stars button.sel{background:var(--meat);color:#1c1917}
+  .small{font-size:13px;color:var(--mut)}
+  #alarm{position:fixed;inset:0;background:rgba(127,29,29,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9;padding:24px;text-align:center}
+  #alarm .t{font-size:28px;font-weight:700;margin-bottom:24px}
+</style>
+</head>
+<body>
+
+<div id="alarm" class="hide"><div class="t" id="alarmText"></div><button class="primary" onclick="ackAlarm()">OK</button></div>
+
+<!-- LIVE -->
+<section id="tab-live">
+  <div class="card">
+    <div class="row">
+      <div class="grow status"><span class="dot" id="dot"></span><span id="connText">Not connected</span></div>
+      <button class="primary small" id="btnConnect" onclick="connect()">Connect probe</button>
+    </div>
+    <div class="big" style="margin-top:12px">
+      <div class="temp meat"><div class="l">Meat</div><div class="v" id="vMeat">--</div></div>
+      <div class="temp oven"><div class="l">Oven at the meat</div><div class="v" id="vOven">--</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>This cook</h2>
+    <div class="row">
+      <div class="grow"><label>Cut</label><select id="selPreset" onchange="presetChanged()"></select></div>
+      <div style="width:100px"><label>Target °C</label><input id="inTarget" type="number" inputmode="decimal" onchange="targetChanged()"></div>
+    </div>
+    <div class="row">
+      <div class="grow"><label>Oven dial °C</label><input id="inDial" type="number" inputmode="numeric" onchange="metaChanged()"></div>
+      <div class="grow"><label>Weight (g)</label><input id="inWeight" type="number" inputmode="numeric" onchange="metaChanged()"></div>
+      <div class="grow"><label>Eat at</label><input id="inEat" type="time" onchange="metaChanged()"></div>
+    </div>
+    <div id="lastTime"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="primary grow" id="btnStart" onclick="startCook()">Start cook</button>
+      <button class="danger grow hide" id="btnStop" onclick="stopCook()">Finish and review</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Progress</h2>
+    <div id="eta" class="msg info">Connect the probe to see progress.</div>
+    <div id="advice"></div>
+    <div id="safety"></div>
+    <div id="danger"></div>
+  </div>
+
+  <div class="card">
+    <h2>Chart</h2>
+    <canvas id="chart"></canvas>
+    <div class="small"><span style="color:var(--meat)">■</span> meat &nbsp; <span style="color:var(--oven)">■</span> oven &nbsp; dashed: target</div>
+  </div>
+</section>
+
+<!-- REVIEW -->
+<section id="tab-review" class="hide">
+  <div class="card">
+    <h2>How did it turn out?</h2>
+    <div id="revSummary" class="small"></div>
+    <label>Doneness</label>
+    <div class="row stars" data-k="doneness">
+      <button data-v="under">Under</button><button data-v="right">Just right</button><button data-v="over">Over</button>
+    </div>
+    <label>Juiciness (1 dry, 5 very juicy)</label><div class="row stars" data-k="juicy"></div>
+    <label>Skin or crust (1 poor, 5 great)</label><div class="row stars" data-k="crust"></div>
+    <label>Overall (1 to 5)</label><div class="row stars" data-k="overall"></div>
+    <label>Rest time (min)</label><input id="revRest" type="number" inputmode="numeric">
+    <label>What would you change next time?</label><textarea id="revNotes" rows="4"></textarea>
+    <div class="row" style="margin-top:12px">
+      <button class="primary grow" onclick="saveReview()">Save review</button>
+    </div>
+  </div>
+</section>
+
+<!-- HISTORY -->
+<section id="tab-history" class="hide">
+  <div class="card">
+    <h2>Cook history</h2>
+    <div id="histList"></div>
+  </div>
+  <div class="card">
+    <h2>Backup</h2>
+    <div class="row">
+      <button class="grow" onclick="exportData()">Export all cooks</button>
+      <button class="grow" onclick="document.getElementById('fileImport').click()">Import</button>
+      <input type="file" id="fileImport" accept=".json" class="hide" onchange="importData(this)">
+    </div>
+  </div>
+</section>
+
+<!-- SETTINGS -->
+<section id="tab-settings" class="hide">
+  <div class="card">
+    <h2>Calibration</h2>
+    <div class="small">Put the probe in iced water (should read 0°C) and boiling water (about 100°C). Enter any correction here.</div>
+    <div class="row">
+      <div class="grow"><label>Meat offset °C</label><input id="calMeat" type="number" step="0.1" onchange="saveSettings()"></div>
+      <div class="grow"><label>Oven offset °C</label><input id="calOven" type="number" step="0.1" onchange="saveSettings()"></div>
+    </div>
+    <div class="small" id="rawView" style="margin-top:8px"></div>
+  </div>
+  <div class="card">
+    <h2>Alerts</h2>
+    <label>Early warning (°C before target)</label><input id="setEarly" type="number" onchange="saveSettings()">
+    <label>Danger-zone warning after (hours in 5 to 60°C)</label><input id="setDanger" type="number" step="0.5" onchange="saveSettings()">
+    <div class="row" style="margin-top:10px"><button class="grow" onclick="testAlarm()">Test alarm</button><button class="grow" onclick="askNotify()">Allow notifications</button></div>
+  </div>
+  <div class="card">
+    <h2>Practice</h2>
+    <div class="small">Demo mode simulates a cook so you can try the app without the probe.</div>
+    <div class="row" style="margin-top:8px"><button class="grow" onclick="startDemo()">Start demo</button></div>
+  </div>
+  <div class="card small">
+    Safety targets follow Food Standards Australia New Zealand (poultry and mince 75°C in the thickest part). The time-at-temperature option uses NZ MPI holds (65°C for 15 min, 70°C for 3 min). Timing and oven advice are estimates. Always check the thickest part before serving.
+  </div>
+</section>
+
+<nav>
+  <button class="act" data-tab="live" onclick="showTab('live')">Live</button>
+  <button data-tab="history" onclick="showTab('history')">History</button>
+  <button data-tab="settings" onclick="showTab('settings')">Settings</button>
+</nav>
+
+<script src="app.js"></script>
+</body>
+</html>
