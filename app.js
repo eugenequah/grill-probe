@@ -1,511 +1,416 @@
 'use strict';
-// Probe app v1. Decoded protocol (Flamingo "BBQ ProbeE"): service 0xFB00,
-// FB02 notify: bytes 2-3 food, 4-5 ambient, uint16 little-endian, temp C = raw/10 - 40.
+// Probe v2. Protocol (Flamingo "BBQ ProbeE"): service 0xFB00, FB02 notifies;
+// bytes 2-3 food, 4-5 ambient, uint16 LE, temp C = raw/10 - 40.
 
 // ---------- Cuts ----------
-// safety: 'poultry' = FSANZ 75C or NZ MPI time-at-temp holds; null = cook to preference.
+// k: heating constant (per min) at reference weight w0 (g) in the Newton model dT/dt = k (oven - meat).
+// Starting estimates only; corrected per cut from your own finished cooks.
+// whole: scales k by weight^(-2/3). oven: [min, preferred, max] dial °C. rest: minutes.
 const CUTS = [
-  {id:'chk-whole', g:'Chicken', n:'Whole chicken', t:75, s:'poultry', p:'Thickest part of the thigh, not touching bone. Check the breast too.'},
-  {id:'chk-thigh', g:'Chicken', n:'Thighs', t:75, s:'poultry', p:'Into the largest thigh from the side, tip in the centre, clear of bone.'},
-  {id:'chk-drum', g:'Chicken', n:'Drumsticks', t:75, s:'poultry', p:'Largest drumstick, from the thick end, alongside but not touching the bone.'},
-  {id:'chk-breast', g:'Chicken', n:'Breast', t:75, s:'poultry', p:'From the side into the thickest part, tip in the centre.'},
-  {id:'chk-wing', g:'Chicken', n:'Wings', t:75, s:'poultry', p:'Largest wing, thickest part of the flat.'},
-  {id:'chk-pieces', g:'Chicken', n:'Mixed pieces', t:75, s:'poultry', p:'The biggest piece on the tray, thickest part, clear of bone.'},
-  {id:'lamb-cutlet', g:'Lamb', n:'Cutlets', t:63, s:null, d:true, p:'From the side into the eye of the largest cutlet, clear of bone.'},
-  {id:'lamb-chop', g:'Lamb', n:'Chops', t:63, s:null, d:true, p:'From the side into the thickest part of the largest chop.'},
-  {id:'lamb-leg', g:'Lamb', n:'Leg', t:63, s:null, d:true, p:'Centre of the thickest part, not touching bone.'},
-  {id:'lamb-shoulder', g:'Lamb', n:'Shoulder (slow)', t:77, s:null, d:true, p:'Centre of the thickest part, not touching bone.'},
-  {id:'beef-steak', g:'Beef', n:'Steak', t:63, s:null, d:true, p:'From the side into the centre of the thickest part.'},
-  {id:'beef-roast', g:'Beef', n:'Roast', t:63, s:null, d:true, p:'Centre of the thickest part.'},
-  {id:'pork-roast', g:'Pork', n:'Roast or belly', t:70, s:null, p:'Centre of the thickest part, not touching bone or in fat.'},
-  {id:'pork-chop', g:'Pork', n:'Chops or steaks', t:70, s:null, p:'From the side into the thickest part.'},
-  {id:'mince', g:'Other', n:'Mince, sausages, rissoles', t:75, s:'poultry', p:'Centre of the largest piece.'},
-  {id:'fish', g:'Other', n:'Fish', t:70, s:null, p:'Thickest part of the fillet.'},
-  {id:'custom', g:'Other', n:'Other', t:75, s:null, p:'Thickest part, not touching bone.'},
+  {id:'chk-whole', g:'Chicken', n:'Whole chicken', t:75, s:1, k:.0065, w0:1600, whole:1, oven:[120,190,220], rest:15, p:'Thickest part of the thigh, not touching bone. Check the breast too.'},
+  {id:'chk-thigh', g:'Chicken', n:'Thighs', t:75, s:1, k:.0129, oven:[100,180,220], rest:5, p:'Largest thigh, in from the side, tip in the centre, clear of bone.'},
+  {id:'chk-drum', g:'Chicken', n:'Drumsticks', t:75, s:1, k:.0129, oven:[100,190,220], rest:5, p:'Largest drumstick, from the thick end, beside but not touching the bone.'},
+  {id:'chk-breast', g:'Chicken', n:'Breast', t:75, s:1, k:.0206, oven:[120,180,220], rest:5, p:'In from the side to the centre of the thickest part.'},
+  {id:'chk-wing', g:'Chicken', n:'Wings', t:75, s:1, k:.0128, oven:[140,200,230], rest:0, p:'Largest wing, thickest part of the flat.'},
+  {id:'chk-pieces', g:'Chicken', n:'Mixed pieces', t:75, s:1, k:.0129, oven:[100,180,220], rest:5, p:'Biggest piece on the tray, thickest part, clear of bone.'},
+  {id:'lamb-cutlet', g:'Lamb', n:'Cutlets', t:63, red:1, k:.0299, oven:[160,200,230], rest:5, p:'In from the side to the eye of the largest cutlet, clear of bone.'},
+  {id:'lamb-chop', g:'Lamb', n:'Chops', t:63, red:1, k:.0239, oven:[160,200,230], rest:5, p:'In from the side to the thickest part of the largest chop.'},
+  {id:'lamb-leg', g:'Lamb', n:'Leg', t:63, red:1, k:.00454, w0:2000, whole:1, oven:[120,180,220], rest:15, p:'Centre of the thickest part, not touching bone.'},
+  {id:'lamb-shoulder', g:'Lamb', n:'Shoulder', t:77, red:1, k:.0035, w0:2000, whole:1, oven:[120,160,200], rest:15, p:'Centre of the thickest part, not touching bone.'},
+  {id:'beef-steak', g:'Beef', n:'Steak', t:63, red:1, k:.024, oven:[120,200,230], rest:5, p:'In from the side to the centre of the thickest part.'},
+  {id:'beef-roast', g:'Beef', n:'Roast', t:63, red:1, k:.0068, w0:1500, whole:1, oven:[110,180,220], rest:15, p:'Centre of the thickest part.'},
+  {id:'pork-roast', g:'Pork', n:'Roast or belly', t:70, k:.0052, w0:1500, whole:1, oven:[120,180,220], rest:15, p:'Centre of the thickest part, not in fat or touching bone.'},
+  {id:'pork-chop', g:'Pork', n:'Chops or steaks', t:70, k:.0205, oven:[140,200,230], rest:5, p:'In from the side to the thickest part.'},
+  {id:'mince', g:'Other', n:'Mince, sausages, rissoles', t:75, s:1, k:.0225, oven:[150,200,230], rest:0, p:'Centre of the largest piece.'},
+  {id:'fish', g:'Other', n:'Fish', t:70, k:.0274, oven:[140,200,230], rest:0, p:'Thickest part of the fillet.'},
 ];
-const DONENESS = [{n:'Rare',t:63},{n:'Medium',t:71},{n:'Well done',t:77}];
+const DONE = [{n:'Rare',t:63},{n:'Medium',t:71},{n:'Well done',t:77}];
 const cutById = id => CUTS.find(c => c.id === id) || CUTS[0];
 
 // ---------- State ----------
 const $ = id => document.getElementById(id);
 const LS = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
-  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){ console.warn(e); } }
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 };
 let settings = Object.assign({calMeat:0, calOven:0, early:5, dangerHrs:4}, LS.get('gp_settings', {}));
 let cooks = LS.get('gp_cooks', []);
-let cook = LS.get('gp_current', null);   // active cook
+let cook = LS.get('gp_current', null);
+// v1 cooks used "Chicken: Whole chicken" style names and safetyMode; normalise
+for (const c of [...cooks, cook].filter(Boolean)){ if (c.safety == null) c.safety = c.safetyMode === 'poultry'; }
+let draft = Object.assign({cut:'chk-whole', target:75, weight:null, whenH:1, eatAt:null, choice:'main'}, LS.get('gp_draft', {}));
 let live = {meat:null, oven:null, raw:null, t:0};
-let liveBuf = [];                         // recent samples even when no cook running
-let device = null, demoTimer = null, wakeLock = null;
-let fired = {};                           // alarms fired this cook
-let reviewCook = null;
+let liveBuf = [];
+let device = null, demoTimer = null, wakeLock = null, fired = {}, reviewCook = null, page = 'cook', curPlan = null;
 
 // ---------- Bluetooth ----------
 const SVC = 0xfb00, CH_TEMP = 0xfb02;
-
 async function connect(){
-  if (!navigator.bluetooth){
-    alert('This browser cannot use Bluetooth. Use Chrome on Android, and open the app from its https address.');
-    return;
-  }
+  if (device?.gatt?.connected) return;
+  if (!navigator.bluetooth){ showAlarm('Bluetooth needs Chrome on an Android phone.', false); return; }
   try{
-    setConn(false, 'Searching...');
-    device = await navigator.bluetooth.requestDevice({
-      filters:[{namePrefix:'BBQ'}, {services:[SVC]}],
-      optionalServices:[SVC, 0x180a]
-    });
+    setConn(false, 'Searching');
+    device = await navigator.bluetooth.requestDevice({filters:[{namePrefix:'BBQ'}, {services:[SVC]}], optionalServices:[SVC]});
     device.addEventListener('gattserverdisconnected', onDisconnect);
     await attach();
   }catch(e){
-    setConn(false, 'Not connected');
-    if (e.name !== 'NotFoundError') alert('Could not connect: ' + e.message + '\n\nMake sure the old Grill Probe app is closed (the probe takes one phone at a time).');
+    setConn(false, 'Connect probe');
+    if (e.name !== 'NotFoundError') showAlarm('Could not connect. Close the old Grill Probe app, then try again.', false);
   }
 }
-
 async function attach(){
-  setConn(false, 'Connecting...');
-  const server = await device.gatt.connect();
-  const svc = await server.getPrimaryService(SVC);
+  setConn(false, 'Connecting');
+  const svc = await (await device.gatt.connect()).getPrimaryService(SVC);
   const ch = await svc.getCharacteristic(CH_TEMP);
   ch.addEventListener('characteristicvaluechanged', e => onPacket(e.target.value));
   await ch.startNotifications();
-  setConn(true, 'Connected: ' + (device.name || 'probe'));
-  fired.disc = false;
-  keepAwake();
+  setConn(true, 'Probe connected'); fired.disc = false; keepAwake();
 }
-
 let reconnecting = false;
 async function onDisconnect(){
-  setConn(false, 'Connection lost, retrying...');
+  setConn(false, 'Reconnecting');
   if (reconnecting || !device) return;
-  reconnecting = true;
-  const lostAt = Date.now();
+  reconnecting = true; const lostAt = Date.now();
   for (let i = 0; i < 40 && device; i++){
     try{ await attach(); reconnecting = false; return; }catch(e){}
-    if (cook && !fired.disc && Date.now() - lostAt > 60000){
-      fired.disc = true; alarm('Probe disconnected. Check the phone is near the oven.');
-    }
+    if (cook && !fired.disc && Date.now() - lostAt > 60000){ fired.disc = true; alarm('Probe disconnected. Bring the phone closer to the oven.'); }
     await sleep(Math.min(3000 + i * 1000, 15000));
   }
-  reconnecting = false;
-  setConn(false, 'Disconnected. Tap Connect probe.');
+  reconnecting = false; setConn(false, 'Connect probe');
 }
-
 function onPacket(dv){
   if (dv.byteLength < 6) return;
   const rf = dv.getUint16(2, true), ra = dv.getUint16(4, true);
-  const bytes = [...new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength)].map(b => b.toString(16).padStart(2,'0').toUpperCase()).join('-');
-  const meat = rf === 0xffff ? null : rf / 10 - 40 + Number(settings.calMeat || 0);
-  const oven = ra === 0xffff ? null : ra / 10 - 40 + Number(settings.calOven || 0);
-  onReading(meat, oven, bytes);
+  const raw = [...new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength)].map(b => b.toString(16).padStart(2,'0').toUpperCase()).join('-');
+  onReading(rf === 0xffff ? null : rf / 10 - 40 + (+settings.calMeat || 0), ra === 0xffff ? null : ra / 10 - 40 + (+settings.calOven || 0), raw);
 }
-
-function onReading(meat, oven, rawStr){
-  const now = Date.now();
-  live = {meat, oven, raw:rawStr, t:now};
+function onReading(meat, oven, raw, at){
+  const now = at || Date.now();
+  live = {meat, oven, raw, t:now};
   const last = liveBuf[liveBuf.length - 1];
   if (!last || now - last.t >= 5000){
-    liveBuf.push({t:now, m:meat, o:oven});
-    if (liveBuf.length > 400) liveBuf.shift();
-    if (cook){
-      cook.samples.push({t:now, m:round1(meat), o:round1(oven)});
-      if (cook.samples.length % 6 === 0) LS.set('gp_current', cook);
-    }
+    liveBuf.push({t:now, m:meat, o:oven}); if (liveBuf.length > 400) liveBuf.shift();
+    if (cook){ cook.samples.push({t:now, m:r1(meat), o:r1(oven)}); if (cook.samples.length % 6 === 0) LS.set('gp_current', cook); }
   }
   render();
 }
-
-function setConn(on, text){ $('dot').classList.toggle('on', on); $('connText').textContent = text; }
-
-async function keepAwake(){
-  try{
-    if ('wakeLock' in navigator && !wakeLock){
-      wakeLock = await navigator.wakeLock.request('screen');
-      wakeLock.addEventListener('release', () => wakeLock = null);
-    }
-  }catch(e){}
-}
+function setConn(on, text){ $('conn').classList.toggle('on', on); $('connText').textContent = text; }
+async function keepAwake(){ try{ if ('wakeLock' in navigator && !wakeLock){ wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => wakeLock = null); } }catch(e){} }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && (device || demoTimer)) keepAwake(); });
 
 // ---------- Demo ----------
 function startDemo(){
-  stopDemo();
-  let m = 4, o = 20, t0 = Date.now();
-  setConn(true, 'Demo mode (simulated)');
+  if (demoTimer) clearInterval(demoTimer);
+  let m = 4, o = 20; const t0 = Date.now();
+  setConn(true, 'Pretend probe');
   demoTimer = setInterval(() => {
-    o += (125 - o) * 0.08 + (Math.random() - 0.5) * 2;
-    m += (o - m) * 0.0009 * 6 + (Math.random() - 0.5) * 0.05;  // sped up
-    // fake time passing faster: shift timestamps
-    const fakeNow = t0 + (Date.now() - t0) * 30;
-    live = {meat:m, oven:o, raw:'demo', t:fakeNow};
-    const last = liveBuf[liveBuf.length - 1];
-    if (!last || fakeNow - last.t >= 30000){
-      liveBuf.push({t:fakeNow, m, o}); if (liveBuf.length > 400) liveBuf.shift();
-      if (cook){ cook.samples.push({t:fakeNow, m:round1(m), o:round1(o)}); }
-    }
-    render(fakeNow);
+    const now = t0 + (Date.now() - t0) * 30;
+    o += (175 - o) * 0.1 + (Math.random() - .5) * 2;
+    m += (o - m) * 0.009 * 0.5 + (Math.random() - .5) * .05;
+    onReading(m, o, 'demo', now);
   }, 1000);
-  showTab('live');
+  go('cook');
 }
-function stopDemo(){ if (demoTimer){ clearInterval(demoTimer); demoTimer = null; } }
+
+// ---------- Planner ----------
+function minutesAt(k, T, start, target){ return T > target + 1 ? Math.log((T - start) / (T - target)) / k : Infinity; }
+function kModel(cut, weight){ let k = cut.k; if (cut.whole && weight > 0) k *= Math.pow(weight / cut.w0, -2/3); return k; }
+// Observed heating speed from finished cooks of this cut vs the starting estimate.
+function learnFactor(cutId){
+  const cut = cutById(cutId), rs = [];
+  for (const c of cooks){
+    if (c.cut !== cutId || !c.summary || !c.samples?.length) continue;
+    const s = c.samples.filter(x => x.m != null && x.o != null);
+    if (s.length < 10) continue;
+    const start = s[0].m, end = c.pulledAt, ov = avg(s.map(x => x.o)), mins = (s[s.length-1].t - s[0].t) / 60000;
+    if (!(ov > end + 2) || mins < 5 || end - start < 15) continue;
+    rs.push(Math.log((ov - start) / (ov - end)) / mins / kModel(cut, c.weight));
+  }
+  return rs.length ? Math.min(3, Math.max(.33, median(rs))) : 1;
+}
+// Your oven dial vs the air temperature the probe measures at the meat.
+function dialOffset(){
+  const g = cooks.filter(c => c.dial && c.summary?.avgOven).map(c => c.summary.avgOven - c.dial);
+  return g.length ? median(g) : 0;
+}
+function eatTime(){
+  if (draft.whenH > 0){ const d = new Date(Date.now() + draft.whenH * 3600000); d.setSeconds(0,0); d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5); return d; }
+  if (!draft.eatAt) return null;
+  const [h, m] = draft.eatAt.split(':').map(Number), d = new Date(); d.setHours(h, m, 0, 0);
+  if (d < Date.now()) d.setDate(d.getDate() + 1);
+  return d;
+}
+function makePlan(){
+  const cut = cutById(draft.cut), target = draft.target ?? cut.t;
+  if (cut.whole && !draft.weight) return {need:'weight', cut};
+  const eat = eatTime(); if (!eat) return {need:'time', cut};
+  const lf = learnFactor(cut.id), k = kModel(cut, draft.weight) * lf, off = dialOffset();
+  const start = live.meat != null && live.meat < 30 ? live.meat : 4;
+  const avail = (eat - Date.now()) / 60000 - cut.rest - 5;
+  const at = dial => minutesAt(k, dial + off, start, target);
+  const [lo, pref, hi] = cut.oven;
+  const opt = dial => { const m = at(dial); return {dial, mins:m, putIn:new Date(eat - (m + cut.rest) * 60000)}; };
+  const p = {cut, target, eat, learned: lf !== 1, options: []};
+  if (at(pref) <= avail){
+    p.options.push(Object.assign(opt(pref), {label:'Classic', why:'Classic heat for colour and crisp skin.'}));
+    for (let d = lo; d <= pref - 20; d += 10) if (at(d) <= avail){ p.options.push(Object.assign(opt(d), {label:'Low and slow', why:'Gentler heat for juicier meat. Turn the oven up for the last 15 minutes if you want crisp skin.'})); break; }
+  } else {
+    let d = pref; while (d < hi && at(d) > avail) d += 10;
+    if (at(d) <= avail) p.options.push(Object.assign(opt(d), {label:'Hotter', why:'Hotter than usual to make your time.'}));
+    else {
+      const o = opt(hi), ready = new Date(Date.now() + (o.mins + 5 + cut.rest) * 60000);
+      p.options.push(Object.assign(o, {label:'Fastest', late:true, why:`Too tight. At ${hi}°C it will be ready about ${fmtTime(ready)}.` + (cut.whole ? ' Cutting it into pieces or butterflying it would be much faster.' : '')}));
+    }
+  }
+  return p;
+}
+function plan(){
+  draft.weight = num($('inWeight').value);
+  if (draft.whenH === 0) draft.eatAt = $('inEat').value || null;
+  LS.set('gp_draft', draft);
+  const p = curPlan = makePlan(), box = $('planBox');
+  if (p.need === 'weight'){ box.innerHTML = '<div class="why">Add the weight so the timing fits this size.</div>'; return; }
+  if (p.need === 'time'){ box.innerHTML = '<div class="why">Pick a time to eat.</div>'; return; }
+  const i = draft.choice === 'alt' && p.options[1] ? 1 : 0, m = p.options[i], other = p.options[1 - i];
+  p.pick = m;
+  const now = m.putIn - Date.now() < 5 * 60000;
+  box.innerHTML = `
+    <div class="oven"><b>${m.dial}°C</b><span>${m.label} heat, ${p.target}°C inside</span></div>
+    <div class="tl">
+      <div class="c"><small>Oven in</small><b>${now ? 'Now' : fmtTime(m.putIn)}</b></div>
+      <div class="c"><small>Cook</small><b>${fmtShort(m.mins)}</b></div>
+      <div class="r"><small>Rest</small><b>${p.cut.rest ? p.cut.rest + ' min' : 'None'}</b></div>
+      <div><small>Eat</small><b>${fmtTime(p.eat)}</b></div>
+    </div>
+    <div class="why" style="${m.late ? 'color:var(--warn)' : ''}">${m.why} ${p.learned ? 'Timing adjusted from your past cooks.' : 'First estimate: it learns from each cook.'}</div>
+    ${other ? `<button class="alt" onclick="pick('${i ? 'main' : 'alt'}')">${other.label} instead: ${other.dial}°C, oven in ${fmtTime(other.putIn)}</button>` : ''}`;
+}
+function pick(c){ draft.choice = c; plan(); }
+function cutChanged(){ const c = cutById($('selCut').value); draft.cut = c.id; draft.target = c.t; draft.choice = 'main'; renderDone(); plan(); }
+function renderDone(){
+  const c = cutById(draft.cut), seg = $('segDone');
+  if (c.red){ seg.classList.remove('hide'); seg.innerHTML = DONE.map(d => `<button class="${draft.target === d.t ? 'on' : ''}" onclick="setDone(${d.t})">${d.n} ${d.t}°</button>`).join(''); }
+  else { seg.classList.add('hide'); seg.innerHTML = ''; }
+  $('place').textContent = 'Probe: ' + c.p;
+  $('inWeight').placeholder = c.whole ? 'Weight g' : 'Total g';
+}
+function setDone(t){ draft.target = t; renderDone(); plan(); }
 
 // ---------- Cook lifecycle ----------
 function startCook(){
-  const c = cutById($('selPreset').value);
-  cook = {
-    id: 'c' + Date.now(), start: live.t || Date.now(), cut: c.id, cutName: c.g + ': ' + c.n,
-    target: num($('inTarget').value) ?? c.t, dial: num($('inDial').value), weight: num($('inWeight').value),
-    eatAt: $('inEat').value || null, safetyMode: c.s, samples: [], dialChanges: []
-  };
-  if (cook.dial != null) cook.dialChanges.push({t:cook.start, dial:cook.dial});
-  fired = {};
-  LS.set('gp_current', cook);
-  keepAwake(); askNotify(true);
-  render();
+  const c = cutById(draft.cut), m = curPlan?.pick;
+  cook = {id:'c' + Date.now(), start: live.t || Date.now(), cut:c.id, cutName:c.n, target:draft.target ?? c.t, weight:draft.weight,
+    dial: m?.dial ?? null, eatAt: curPlan?.eat ? hhmm(curPlan.eat) : null, planMins: m ? Math.round(m.mins) : null, safety: !!c.s, samples: []};
+  fired = {}; LS.set('gp_current', cook); keepAwake(); askNotify(true); go('cook');
 }
-
 function stopCook(){
   if (!cook) return;
-  cook.end = live.t || Date.now();
-  cook.pulledAt = round1(live.meat);
-  cook.summary = summarise(cook);
-  reviewCook = cook;
-  cooks.unshift(cook); LS.set('gp_cooks', cooks);
-  cook = null; LS.set('gp_current', null);
+  cook.end = live.t || Date.now(); cook.pulledAt = r1(live.meat); cook.summary = summarise(cook);
+  cooks.unshift(cook); LS.set('gp_cooks', cooks); reviewCook = cook; cook = null; LS.set('gp_current', null);
   openReview(reviewCook);
 }
-
-function metaChanged(){
-  if (!cook) return;
-  const d = num($('inDial').value);
-  if (d != null && d !== cook.dial){ cook.dialChanges.push({t: live.t || Date.now(), dial:d}); cook.dial = d; }
-  cook.weight = num($('inWeight').value); cook.eatAt = $('inEat').value || null;
-  LS.set('gp_current', cook); render();
+function editTarget(){
+  const n = num(prompt('Target temperature °C', cook.target));
+  if (n != null){ cook.target = n; fired.target = fired.early = false; LS.set('gp_current', cook); render(); }
 }
-function targetChanged(){ if (cook){ cook.target = num($('inTarget').value); fired.target = fired.early = false; LS.set('gp_current', cook); } render(); }
-function presetChanged(){
-  const c = cutById($('selPreset').value);
-  $('inTarget').value = c.t;
-  renderDoneness(c);
-  if (cook){ cook.cut = c.id; cook.cutName = c.g + ': ' + c.n; cook.target = c.t; cook.safetyMode = c.s; LS.set('gp_current', cook); }
-  render();
-}
-
 function summarise(c){
-  const s = c.samples.filter(x => x.m != null);
-  const ov = c.samples.filter(x => x.o != null).map(x => x.o);
-  const mins = (c.end - c.start) / 60000;
-  return {
-    minutes: Math.round(mins),
-    maxMeat: s.length ? Math.max(...s.map(x => x.m)) : null,
-    avgOven: ov.length ? Math.round(ov.reduce((a,b) => a + b, 0) / ov.length) : null,
-    safety: safetyStatus(c).text
-  };
+  const ov = c.samples.filter(x => x.o != null).map(x => x.o), ms = c.samples.filter(x => x.m != null).map(x => x.m);
+  return {minutes: Math.round((c.end - c.start) / 60000), maxMeat: ms.length ? Math.max(...ms) : null,
+    avgOven: ov.length ? Math.round(avg(ov)) : null, safety: safetyStatus(c).text || ''};
 }
 
-// ---------- Analysis ----------
-// Rate of rise and a Newton-cooling ETA: dT/dt = k (oven - meat).
-function analyse(nowT){
-  const src = cook ? cook.samples : liveBuf;
-  const now = nowT || live.t;
-  const win = src.filter(x => x.m != null && x.o != null && now - x.t <= 12 * 60000);
-  if (win.length < 4 || (win[win.length - 1].t - win[0].t) < 3 * 60000) return null;
-  // slope of meat vs time (C per min)
-  const t0 = win[0].t, xs = win.map(x => (x.t - t0) / 60000), ys = win.map(x => x.m);
-  const n = xs.length, mx = avg(xs), my = avg(ys);
-  let sxy = 0, sxx = 0; for (let i = 0; i < n; i++){ sxy += (xs[i]-mx)*(ys[i]-my); sxx += (xs[i]-mx)**2; }
-  const slope = sxx ? sxy / sxx : 0;
-  const gap = avg(win.map(x => x.o - x.m));
-  const k = gap > 1 ? slope / gap : null;
-  return {slope, k, oven: avg(win.slice(-4).map(x => x.o)), meat: live.meat};
+// ---------- Live analysis ----------
+function analyse(){
+  const src = cook ? cook.samples : liveBuf, now = live.t;
+  const w = src.filter(x => x.m != null && x.o != null && now - x.t <= 12 * 60000);
+  if (w.length < 4 || w[w.length-1].t - w[0].t < 3 * 60000) return null;
+  const t0 = w[0].t, xs = w.map(x => (x.t - t0) / 60000), ys = w.map(x => x.m), mx = avg(xs), my = avg(ys);
+  let sxy = 0, sxx = 0; xs.forEach((x, i) => { sxy += (x - mx) * (ys[i] - my); sxx += (x - mx) ** 2; });
+  const slope = sxx ? sxy / sxx : 0, gap = avg(w.map(x => x.o - x.m));
+  return {slope, k: gap > 1 ? slope / gap : null, oven: avg(w.slice(-4).map(x => x.o)), meat: live.meat};
 }
-
-function etaMinutes(a, target){
-  if (!a || a.meat == null || target == null) return null;
-  if (a.meat >= target) return 0;
-  if (a.k && a.k > 0 && a.oven > target + 0.5) return -Math.log((a.oven - target) / (a.oven - a.meat)) / a.k;
-  if (a.slope > 0.02) return (target - a.meat) / a.slope;
-  return Infinity;
+function etaMin(a, tgt){
+  if (!a || a.meat == null) return null;
+  if (a.meat >= tgt) return 0;
+  if (a.k > 0 && a.oven > tgt + .5) return Math.log((a.oven - a.meat) / (a.oven - tgt)) / a.k;
+  return a.slope > .02 ? (tgt - a.meat) / a.slope : Infinity;
 }
-
-// Oven air temperature needed to hit target in M minutes (same k).
-function ovenNeeded(a, target, M){
-  if (!a || !a.k || a.k <= 0 || M <= 0) return null;
-  const e = Math.exp(-a.k * M);
-  return (target - e * a.meat) / (1 - e);
-}
-
 function safetyStatus(c){
-  if (!c || c.safetyMode !== 'poultry') return {mode:null};
-  const s = c.samples.filter(x => x.m != null);
-  let at65 = 0, at70 = 0, at75 = 0;
-  for (let i = 1; i < s.length; i++){
-    const dt = (s[i].t - s[i-1].t) / 60000; if (dt > 2) continue; // ignore gaps
-    const m = Math.min(s[i].m, s[i-1].m);
-    if (m >= 65) at65 += dt; if (m >= 70) at70 += dt; if (m >= 75) at75 += dt;
-  }
-  if (at75 >= 0.5) return {mode:'p', ok:true, text:'Safe: reached 75°C'};
-  if (at70 >= 3) return {mode:'p', ok:true, text:'Safe: held 70°C for 3 min'};
-  if (at65 >= 15) return {mode:'p', ok:true, text:'Safe: held 65°C for 15 min'};
-  let prog = 'Not yet safe.';
-  if (at70 > 0) prog = `Held 70°C for ${at70.toFixed(1)} of 3 min.`;
-  else if (at65 > 0) prog = `Held 65°C for ${at65.toFixed(1)} of 15 min.`;
-  return {mode:'p', ok:false, text:prog};
+  if (!c?.safety) return {};
+  const s = c.samples.filter(x => x.m != null); let a65 = 0, a70 = 0, a75 = 0;
+  for (let i = 1; i < s.length; i++){ const dt = (s[i].t - s[i-1].t) / 60000; if (dt > 2) continue; const m = Math.min(s[i].m, s[i-1].m);
+    if (m >= 65) a65 += dt; if (m >= 70) a70 += dt; if (m >= 75) a75 += dt; }
+  if (a75 >= .5) return {ok:1, text:'Safe to eat: reached 75°C.'};
+  if (a70 >= 3) return {ok:1, text:'Safe to eat: held 70°C for 3 minutes.'};
+  if (a65 >= 15) return {ok:1, text:'Safe to eat: held 65°C for 15 minutes.'};
+  if (a70 > 0) return {ok:0, text:`Holding 70°C: ${a70.toFixed(1)} of 3 minutes.`};
+  if (a65 > 0) return {ok:0, text:`Holding 65°C: ${a65.toFixed(0)} of 15 minutes.`};
+  return {ok:0, text:'Not yet safe. Needs 75°C, or a hold at 65 to 70°C.'};
 }
-
-function dangerMinutes(c){
-  if (!c) return 0;
-  const s = c.samples.filter(x => x.m != null);
-  let mins = 0;
-  for (let i = 1; i < s.length; i++){
-    const dt = (s[i].t - s[i-1].t) / 60000; if (dt > 5) continue;
-    if (s[i].m > 5 && s[i].m < 60) mins += dt;
-  }
-  return mins;
-}
-
-// ---------- Learning from history ----------
-function lastTimeFor(cutId){
-  const same = cooks.filter(c => c.cut === cutId && c.summary);
-  if (!same.length) return null;
-  const rated = same.filter(c => c.review && c.review.overall);
-  const best = rated.sort((a,b) => b.review.overall - a.review.overall)[0];
-  const last = same[0];
-  // minutes per kg from cooks with weight
-  const perKg = same.filter(c => c.weight > 0 && c.summary.minutes > 0).map(c => c.summary.minutes / (c.weight / 1000));
-  return {best, last, perKg: perKg.length ? median(perKg) : null, count: same.length};
+function dangerMin(c){
+  if (!c) return 0; const s = c.samples.filter(x => x.m != null); let m = 0;
+  for (let i = 1; i < s.length; i++){ const dt = (s[i].t - s[i-1].t) / 60000; if (dt <= 5 && s[i].m > 5 && s[i].m < 60) m += dt; }
+  return m;
 }
 
 // ---------- Alarms ----------
-let audioCtx = null, beepTimer = null;
-function beep(){
-  try{
-    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-    o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination);
-    g.gain.setValueAtTime(0.4, audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.5);
-    o.start(); o.stop(audioCtx.currentTime + 0.5);
-  }catch(e){}
-}
-function alarm(text){
-  $('alarmText').textContent = text; $('alarm').classList.remove('hide');
-  if (navigator.vibrate) navigator.vibrate([400,200,400,200,400]);
-  clearInterval(beepTimer); beep(); beepTimer = setInterval(beep, 1200);
-  notify(text);
-}
-function ackAlarm(){ $('alarm').classList.add('hide'); clearInterval(beepTimer); if (navigator.vibrate) navigator.vibrate(0); }
-function testAlarm(){ alarm('Test alarm. This is what you will hear.'); }
-async function askNotify(quiet){
-  if (!('Notification' in window)) { if (!quiet) alert('Notifications are not available in this browser.'); return; }
-  if (Notification.permission === 'default') await Notification.requestPermission();
-  if (!quiet) alert('Notifications: ' + Notification.permission);
-}
-async function notify(text){
-  try{
-    if (Notification.permission !== 'granted') return;
-    const reg = await navigator.serviceWorker?.getRegistration();
-    if (reg) reg.showNotification('Probe', {body:text, vibrate:[300,100,300], tag:'probe', renotify:true});
-    else new Notification('Probe', {body:text});
-  }catch(e){}
-}
-
-function checkAlarms(a){
-  if (!cook || live.meat == null) return;
-  const tgt = cook.target;
-  if (tgt != null){
-    if (!fired.early && live.meat >= tgt - settings.early && live.meat < tgt){ fired.early = true; alarm(`Nearly there: ${live.meat.toFixed(1)}°C, target ${tgt}°C`); }
-    if (!fired.target && live.meat >= tgt){ fired.target = true; alarm(`Target reached: ${live.meat.toFixed(1)}°C`); }
-  }
-  const sf = safetyStatus(cook);
-  if (sf.mode && sf.ok && !fired.safe && !fired.target){ fired.safe = true; alarm(sf.text + '. You can take it out.'); }
-  if (!fired.danger && dangerMinutes(cook) > settings.dangerHrs * 60){ fired.danger = true; alarm(`The meat has spent over ${settings.dangerHrs} hours between 5 and 60°C. Consider turning the oven up.`); }
+let actx = null, beepT = null;
+function beep(){ try{ actx = actx || new AudioContext(); const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = 880; o.connect(g); g.connect(actx.destination);
+  g.gain.setValueAtTime(.4, actx.currentTime); g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + .5); o.start(); o.stop(actx.currentTime + .5); }catch(e){} }
+function showAlarm(text, loud){ $('alarmText').textContent = text; $('alarm').classList.remove('hide'); if (loud){ navigator.vibrate?.([400,200,400,200,400]); clearInterval(beepT); beep(); beepT = setInterval(beep, 1200); notify(text); } }
+function alarm(text){ showAlarm(text, true); }
+function ackAlarm(){ $('alarm').classList.add('hide'); clearInterval(beepT); navigator.vibrate?.(0); }
+function testAlarm(){ alarm('This is the alarm you will hear.'); }
+async function askNotify(quiet){ if (!('Notification' in window)) return; if (Notification.permission === 'default') await Notification.requestPermission(); if (!quiet) showAlarm('Notifications: ' + Notification.permission, false); }
+async function notify(text){ try{ if (Notification.permission !== 'granted') return; const r = await navigator.serviceWorker?.getRegistration(); r ? r.showNotification('Probe', {body:text, tag:'probe', renotify:true, vibrate:[300,100,300]}) : new Notification('Probe', {body:text}); }catch(e){} }
+function checkAlarms(){
+  if (!cook || live.meat == null) return; const t = cook.target;
+  if (!fired.early && live.meat >= t - settings.early && live.meat < t){ fired.early = 1; alarm(`Nearly there: ${live.meat.toFixed(0)}°C of ${t}°C`); }
+  if (!fired.target && live.meat >= t){ fired.target = 1; alarm(`Ready: ${live.meat.toFixed(0)}°C. Take it out to rest.`); }
+  const sf = safetyStatus(cook); if (sf.ok && !fired.safe && !fired.target){ fired.safe = 1; alarm(sf.text); }
+  if (!fired.danger && dangerMin(cook) > settings.dangerHrs * 60){ fired.danger = 1; alarm(`Over ${settings.dangerHrs} hours between 5 and 60°C. Turn the oven up.`); }
 }
 
 // ---------- Render ----------
-function render(nowT){
-  $('vMeat').textContent = live.meat == null ? '--' : live.meat.toFixed(1) + '°';
+function line(id, cls, text){ const el = $(id); el.className = 'line ' + (cls || ''); el.classList.toggle('hide', !text); el.querySelector('span').textContent = text || ''; }
+function render(){
+  $('rawView').textContent = live.raw ? 'Last reading from the probe: ' + live.raw : '';
+  if (!cook || page !== 'cook') return;
+  const t = cook.target, m = live.meat;
+  $('vMeat').textContent = m == null ? '--' : m.toFixed(1) + '°';
+  $('vCut').textContent = cook.cutName;
   $('vOven').textContent = live.oven == null ? '--' : Math.round(live.oven) + '°';
-  $('btnStart').classList.toggle('hide', !!cook);
-  $('btnStop').classList.toggle('hide', !cook);
-  $('rawView').textContent = live.raw ? 'Last raw packet: ' + live.raw : '';
+  $('vTarget').textContent = t + '°';
+  const s0 = cook.samples.find(x => x.m != null)?.m ?? 4, frac = m == null ? 0 : Math.max(0, Math.min(1, (m - s0) / Math.max(t - s0, 1)));
+  $('arc').setAttribute('stroke-dasharray', `${(405 * frac).toFixed(1)} 540`);
+  $('arc').setAttribute('stroke', frac >= 1 ? '#7bc47f' : '#ff8a3d');
 
-  const a = analyse(nowT);
-  const tgt = cook ? cook.target : num($('inTarget').value);
-  const eta = etaMinutes(a, tgt);
-  const etaEl = $('eta');
-  if (live.meat == null){ etaEl.className = 'msg info'; etaEl.textContent = 'Connect the probe to see progress.'; }
-  else if (!a){ etaEl.className = 'msg info'; etaEl.textContent = 'Measuring how fast it is heating. Estimate in a few minutes.'; }
-  else if (eta === 0){ etaEl.className = 'msg ok'; etaEl.textContent = `At target (${tgt}°C).`; }
-  else if (eta === Infinity){ etaEl.className = 'msg warn'; etaEl.textContent = `Not rising fast enough to reach ${tgt}°C. Oven at the meat is ${Math.round(a.oven)}°C.`; }
-  else {
-    const at = new Date((nowT || Date.now()) + eta * 60000);
-    etaEl.className = 'msg info';
-    etaEl.textContent = `About ${fmtMin(eta)} to ${tgt}°C (ready around ${fmtTime(at)}). Rising ${a.slope.toFixed(2)}°C per minute.`;
-  }
+  const a = analyse(), eta = etaMin(a, t);
+  $('vReady').textContent = eta == null || eta === Infinity ? '--' : eta === 0 ? 'Now' : fmtTime(new Date(live.t + eta * 60000));
+  if (m == null) line('lEta', '', 'Waiting for the probe.');
+  else if (!a) line('lEta', '', 'Measuring how fast it heats. Estimate in a few minutes.');
+  else if (eta === 0) line('lEta', 'ok', `At target. Take it out${cutById(cook.cut).rest ? ' and rest ' + cutById(cook.cut).rest + ' min' : ''}.`);
+  else if (eta === Infinity) line('lEta', 'warn', `Not heating fast enough to reach ${t}°C.`);
+  else line('lEta', '', `About ${fmtMin(eta)} to go, rising ${a.slope.toFixed(1)}°C a minute.`);
 
-  // Oven advice vs eat time
-  const adv = $('advice'); adv.innerHTML = '';
-  const eatAt = cook ? cook.eatAt : $('inEat').value;
-  if (a && eatAt && tgt != null && live.meat != null && live.meat < tgt){
-    const nowD = new Date(nowT || Date.now());
-    const [hh, mm] = eatAt.split(':').map(Number);
-    const eatD = new Date(nowD); eatD.setHours(hh, mm, 0, 0);
-    if (eatD < nowD) eatD.setDate(eatD.getDate() + 1);
-    const restMin = 10;
-    const M = (eatD - nowD) / 60000 - restMin;
-    let cls = 'ok', txt;
-    if (M <= 5){ cls = 'bad'; txt = 'Not enough time left to reach target before you eat. Push the meal back or cut the meat smaller.'; }
-    else {
-      let need = ovenNeeded(a, tgt, M);
-      if (need != null) need = Math.max(need, tgt + 25); // never advise an oven so low the meat barely cooks
-      if (need == null){ cls = 'warn'; txt = 'Still learning how this cook behaves.'; }
-      else {
-        const diff = need - a.oven;
-        if (eta !== Infinity && Math.abs(eta - M) <= 10) txt = `On track for ${eatAt} (allowing ${restMin} min rest). Leave the oven as is.`;
-        else if (diff > 0){ cls = 'warn'; txt = `Running late for ${eatAt}. Turn the oven up by about ${Math.min(Math.round(diff/5)*5, 60)}°C.` + (need > 230 ? ' Even that may not be enough.' : ''); }
-        else { cls = 'info'; txt = `Ahead of schedule for ${eatAt}. You could turn the oven down by about ${Math.min(Math.round(-diff/5)*5, 60)}°C for a gentler cook.`; }
-      }
+  let adv = null, cls = '';
+  if (a && cook.eatAt && m < t){
+    const [hh, mm] = cook.eatAt.split(':').map(Number), eat = new Date(live.t); eat.setHours(hh, mm, 0, 0);
+    if (eat < live.t - 3600000) eat.setDate(eat.getDate() + 1);
+    const M = (eat - live.t) / 60000 - cutById(cook.cut).rest;
+    if (M <= 5){ cls = 'bad'; adv = `Behind for ${fmtTime(eat)}. Turn the oven right up or push the meal back.`; }
+    else if (a.k > 0){
+      const e = Math.exp(-a.k * M), need = Math.max((t - e * m) / (1 - e), t + 25), diff = need - a.oven;
+      if (eta !== Infinity && Math.abs(eta - M) <= 10){ cls = 'ok'; adv = `On track for ${fmtTime(eat)}. Leave the oven as it is.`; }
+      else if (diff > 0){ cls = 'warn'; adv = `Running late for ${fmtTime(eat)}. Turn the oven up about ${Math.min(Math.round(diff / 5) * 5, 60)}°C.`; }
+      else adv = `Ahead of ${fmtTime(eat)}. You could turn the oven down about ${Math.min(Math.round(-diff / 5) * 5, 60)}°C.`;
     }
-    adv.innerHTML = `<div class="msg ${cls}">${txt}</div>`;
   }
-
-  const sf = safetyStatus(cook);
-  $('safety').innerHTML = sf.mode ? `<div class="msg ${sf.ok ? 'ok' : 'warn'}">${sf.text}</div>` : '';
-  const dm = dangerMinutes(cook);
-  $('danger').innerHTML = cook && dm > 30 && live.meat < 60 ? `<div class="msg ${dm > settings.dangerHrs*60 ? 'bad' : 'warn'}">${fmtMin(dm)} so far between 5 and 60°C.</div>` : '';
-
-  checkAlarms(a);
-  drawChart(tgt);
+  const dm = dangerMin(cook);
+  if (!adv && dm > 60 && m < 60){ cls = dm > settings.dangerHrs * 60 ? 'bad' : 'warn'; adv = `${fmtMin(dm)} so far between 5 and 60°C.`; }
+  line('lAdv', cls, adv);
+  const sf = safetyStatus(cook); line('lSafe', sf.ok ? 'ok' : '', sf.text);
+  checkAlarms(); drawChart(t);
 }
-
-function renderDoneness(c){
-  // swap target via doneness buttons for red meat
-  const host = $('lastTime');
-  const lt = lastTimeFor(c.id);
-  let h = `<div class="small" style="margin-top:8px">Probe placement: ${c.p}</div>`;
-  if (c.d) h += `<div class="row" style="margin-top:8px">` + DONENESS.map(d => `<button class="small grow" onclick="setTarget(${d.t})">${d.n} ${d.t}°</button>`).join('') + `</div>`;
-  if (lt){
-    const w = num($('inWeight').value);
-    if (lt.perKg && w) h += `<div class="msg info">From ${lt.count} past cook(s): about ${fmtMin(lt.perKg * w / 1000)} for ${w} g.</div>`;
-    if (lt.best) h += `<div class="msg ok">Best so far (${lt.best.review.overall}/5, ${new Date(lt.best.start).toLocaleDateString('en-AU')}): oven dial ${lt.best.dial ?? '?'}°, out at ${lt.best.pulledAt ?? '?'}°C, ${lt.best.summary.minutes} min.${lt.best.review.notes ? ' Note: ' + esc(lt.best.review.notes) : ''}</div>`;
-  }
-  host.innerHTML = h;
-}
-function setTarget(t){ $('inTarget').value = t; targetChanged(); }
 
 function drawChart(tgt){
-  const cv = $('chart'), dpr = window.devicePixelRatio || 1;
-  const W = cv.clientWidth, H = cv.clientHeight;
-  if (cv.width !== W * dpr){ cv.width = W * dpr; cv.height = H * dpr; }
+  const cv = $('chart'), dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (!W || !H) return;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   const g = cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
   const src = (cook ? cook.samples : liveBuf).filter(x => x.m != null || x.o != null);
-  if (src.length < 2){ g.fillStyle = '#a8a29e'; g.font = '13px system-ui'; g.fillText('Waiting for readings', 10, 20); return; }
-  const t0 = src[0].t, t1 = src[src.length - 1].t;
-  const vals = src.flatMap(x => [x.m, x.o]).filter(v => v != null).concat(tgt || 0);
-  const ymax = Math.ceil((Math.max(...vals) + 10) / 20) * 20, ymin = 0;
-  const L = 30, R = 6, T = 6, B = 20;
-  const X = t => L + (t - t0) / Math.max(t1 - t0, 1) * (W - L - R);
-  const Y = v => T + (1 - (v - ymin) / (ymax - ymin)) * (H - T - B);
-  g.strokeStyle = '#44403c'; g.fillStyle = '#a8a29e'; g.font = '11px system-ui'; g.lineWidth = 1;
-  for (let v = 0; v <= ymax; v += ymax > 120 ? 50 : 20){ g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(W - R, Y(v)); g.stroke(); g.fillText(v, 2, Y(v) + 4); }
-  const mins = (t1 - t0) / 60000; g.fillText(fmtMin(mins), W - R - 40, H - 4); g.fillText('0', L, H - 4);
-  if (tgt){ g.setLineDash([5,4]); g.strokeStyle = '#f97316'; g.beginPath(); g.moveTo(L, Y(tgt)); g.lineTo(W - R, Y(tgt)); g.stroke(); g.setLineDash([]); }
-  const line = (key, col) => { g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); let st = false; for (const p of src){ if (p[key] == null){ st = false; continue; } st ? g.lineTo(X(p.t), Y(p[key])) : g.moveTo(X(p.t), Y(p[key])); st = true; } g.stroke(); };
-  line('o', '#60a5fa'); line('m', '#f97316');
+  if (src.length < 2) return;
+  const t0 = src[0].t, t1 = src[src.length-1].t, vals = src.flatMap(x => [x.m, x.o]).filter(v => v != null).concat(tgt);
+  const ymax = Math.ceil((Math.max(...vals) + 5) / 25) * 25, L = 4, R = 34, T = 6, B = 16;
+  const X = t => L + (t - t0) / Math.max(t1 - t0, 1) * (W - L - R), Y = v => T + (1 - v / ymax) * (H - T - B);
+  g.font = '11px Barlow, system-ui'; g.fillStyle = '#8ea3b3'; g.strokeStyle = '#2c4558'; g.lineWidth = 1;
+  const step = ymax > 150 ? 50 : 25;
+  for (let v = 0; v <= ymax; v += step){ g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(W - R, Y(v)); g.stroke(); g.fillText(v + '°', W - R + 4, Y(v) + 4); }
+  g.fillText(fmtMin((t1 - t0) / 60000), L, H - 2);
+  g.setLineDash([4,4]); g.strokeStyle = '#ff8a3d'; g.beginPath(); g.moveTo(L, Y(tgt)); g.lineTo(W - R, Y(tgt)); g.stroke(); g.setLineDash([]);
+  const draw = (k, col) => { g.strokeStyle = col; g.lineWidth = 2.2; g.beginPath(); let on = 0; for (const p of src){ if (p[k] == null){ on = 0; continue; } on ? g.lineTo(X(p.t), Y(p[k])) : g.moveTo(X(p.t), Y(p[k])); on = 1; } g.stroke(); };
+  draw('o', '#8fb8d6'); draw('m', '#ff8a3d');
+  g.fillStyle = '#8fb8d6'; g.fillText('oven', L + 2, T + 10); g.fillStyle = '#ff8a3d'; g.fillText('meat', L + 36, T + 10);
 }
 
 // ---------- Review ----------
 function openReview(c){
-  reviewCook = c;
-  const s = c.summary;
-  $('revSummary').textContent = `${c.cutName}${c.weight ? ', ' + c.weight + ' g' : ''}. ${s.minutes} min, out at ${c.pulledAt ?? '?'}°C, oven averaged ${s.avgOven ?? '?'}°C at the meat (dial ${c.dial ?? '?'}). ${s.safety || ''}`;
-  document.querySelectorAll('#tab-review .stars').forEach(el => {
-    if (!el.children.length) for (let i = 1; i <= 5; i++){ const b = document.createElement('button'); b.dataset.v = i; b.textContent = i; el.appendChild(b); }
-    [...el.children].forEach(b => { b.classList.remove('sel'); b.onclick = () => { [...el.children].forEach(x => x.classList.remove('sel')); b.classList.add('sel'); }; });
+  reviewCook = c; const s = c.summary || {};
+  $('revSummary').textContent = `${c.cutName}${c.weight ? ', ' + c.weight + ' g' : ''}: ${fmtMin(s.minutes ?? 0)}, out at ${c.pulledAt ?? '?'}°C, oven averaged ${s.avgOven ?? '?'}°C at the meat${c.dial ? ' (dial ' + c.dial + ')' : ''}. ${s.safety || ''}`;
+  document.querySelectorAll('#p-review .stars').forEach(el => {
+    if (!el.children.length) for (let i = 1; i <= 5; i++) el.insertAdjacentHTML('beforeend', `<button data-v="${i}">${i}</button>`);
+    [...el.children].forEach(b => { b.classList.remove('on'); b.onclick = () => { [...el.children].forEach(x => x.classList.remove('on')); b.classList.add('on'); }; });
   });
   const r = c.review || {};
-  for (const k of ['doneness','juicy','crust','overall']) if (r[k] != null) document.querySelector(`#tab-review .stars[data-k=${k}] [data-v="${r[k]}"]`)?.classList.add('sel');
-  $('revRest').value = r.rest ?? ''; $('revNotes').value = r.notes ?? '';
-  showTab('review');
+  for (const k of ['doneness','juicy','crust','overall']) if (r[k] != null) document.querySelector(`#p-review .stars[data-k=${k}] [data-v="${r[k]}"]`)?.classList.add('on');
+  $('revRest').value = r.rest ?? cutById(c.cut).rest; $('revNotes').value = r.notes ?? '';
+  go('review');
 }
 function saveReview(){
-  const r = {};
-  document.querySelectorAll('#tab-review .stars').forEach(el => { const s = el.querySelector('.sel'); if (s) r[el.dataset.k] = isNaN(s.dataset.v) ? s.dataset.v : Number(s.dataset.v); });
-  r.rest = num($('revRest').value); r.notes = $('revNotes').value.trim(); r.at = Date.now();
-  reviewCook.review = r;
-  const i = cooks.findIndex(x => x.id === reviewCook.id); if (i >= 0) cooks[i] = reviewCook;
-  LS.set('gp_cooks', cooks);
-  showTab('history');
+  const r = {at:Date.now()};
+  document.querySelectorAll('#p-review .stars').forEach(el => { const s = el.querySelector('.on'); if (s) r[el.dataset.k] = isNaN(s.dataset.v) ? s.dataset.v : +s.dataset.v; });
+  r.rest = num($('revRest').value); r.notes = $('revNotes').value.trim();
+  reviewCook.review = r; const i = cooks.findIndex(x => x.id === reviewCook.id); if (i >= 0) cooks[i] = reviewCook;
+  LS.set('gp_cooks', cooks); go('history');
 }
 
 // ---------- History ----------
 function renderHistory(){
   const h = $('histList');
-  if (!cooks.length){ h.innerHTML = '<div class="small">No cooks yet. Finished cooks and your reviews appear here.</div>'; return; }
-  h.innerHTML = cooks.map((c, i) => {
-    const r = c.review;
-    return `<div class="hist"><div class="row"><div class="grow"><b>${esc(c.cutName)}</b>${c.weight ? ' · ' + c.weight + ' g' : ''}<div class="small">${new Date(c.start).toLocaleString('en-AU', {dateStyle:'medium', timeStyle:'short'})} · ${c.summary?.minutes ?? '?'} min · dial ${c.dial ?? '?'}° · out at ${c.pulledAt ?? '?'}°C</div>
-      <div class="small">${r ? `Overall ${r.overall ?? '-'}/5 · ${r.doneness ?? ''}${r.notes ? ' · ' + esc(r.notes) : ''}` : 'Not reviewed yet'}</div></div>
-      <button class="small" onclick="openReview(cooks[${i}])">${r ? 'Edit' : 'Review'}</button></div></div>`;
-  }).join('');
+  if (!cooks.length){ h.innerHTML = '<div class="note" style="padding:12px 0">Finished cooks and your reviews show up here. The planner uses them to time the next one.</div>'; return; }
+  const best = {}; for (const c of cooks) if (c.review?.overall && (!best[c.cut] || c.review.overall > best[c.cut].review.overall)) best[c.cut] = c;
+  h.innerHTML = cooks.map((c, i) => { const r = c.review;
+    return `<div class="hist"><div class="m"><b>${esc(c.cutName)}</b>${c.weight ? ', ' + c.weight + ' g' : ''}${best[c.cut] === c ? ' <span style="color:var(--ember)">best so far</span>' : ''}
+      <small>${new Date(c.start).toLocaleDateString('en-AU', {day:'numeric', month:'short'})}, ${fmtMin(c.summary?.minutes ?? 0)}, dial ${c.dial ?? '?'}°, out at ${c.pulledAt ?? '?'}°C</small>
+      <small>${r ? `${r.overall ?? '-'}/5${r.doneness ? ', ' + (r.doneness === 'right' ? 'just right' : r.doneness) : ''}${r.notes ? '. ' + esc(r.notes) : ''}` : 'Not reviewed yet'}</small></div>
+      <button class="ghost" onclick="openReview(cooks[${i}])">${r ? 'Edit' : 'Review'}</button></div>`; }).join('');
 }
-function exportData(){
-  const blob = new Blob([JSON.stringify({version:1, exported:new Date().toISOString(), cooks}, null, 1)], {type:'application/json'});
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'probe-cooks-' + new Date().toISOString().slice(0,10) + '.json'; a.click();
-}
-function importData(input){
-  const f = input.files[0]; if (!f) return;
-  f.text().then(t => {
-    const d = JSON.parse(t); const incoming = d.cooks || [];
-    const ids = new Set(cooks.map(c => c.id)); let added = 0;
-    for (const c of incoming) if (!ids.has(c.id)){ cooks.push(c); added++; }
-    cooks.sort((a,b) => b.start - a.start); LS.set('gp_cooks', cooks); renderHistory();
-    alert(`Imported ${added} cook(s).`);
-  }).catch(e => alert('Could not read that file: ' + e.message));
-}
+function exportData(){ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({version:2, cooks})], {type:'application/json'})); a.download = 'probe-cooks.json'; a.click(); }
+function importData(inp){ const f = inp.files[0]; if (!f) return; f.text().then(t => { const ids = new Set(cooks.map(c => c.id)); let n = 0;
+  for (const c of (JSON.parse(t).cooks || [])) if (!ids.has(c.id)){ cooks.push(c); n++; } cooks.sort((a,b) => b.start - a.start); LS.set('gp_cooks', cooks); renderHistory(); showAlarm(`Imported ${n} cooks.`, false); }).catch(() => showAlarm('That file could not be read.', false)); }
 
-// ---------- Tabs / settings ----------
-function showTab(t){
-  for (const s of ['live','review','history','settings']) $('tab-' + s).classList.toggle('hide', s !== t);
-  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('act', b.dataset.tab === t));
-  if (t === 'history') renderHistory();
-  if (t === 'live') render();
-  window.scrollTo(0,0);
+// ---------- Navigation / settings ----------
+function go(p){
+  page = p;
+  const panel = p === 'cook' ? (cook ? 'live' : 'plan') : p;
+  for (const id of ['plan','live','review','history','settings']) $('p-' + id).classList.toggle('hide', id !== panel);
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.p === (p === 'review' ? 'history' : p)));
+  $('title').textContent = {plan:'Plan the cook', live:'Cooking', review:'How did it go?', history:'History', settings:'Settings'}[panel];
+  if (panel === 'history') renderHistory();
+  if (panel === 'plan') plan();
+  if (panel === 'live') requestAnimationFrame(render);
 }
-function saveSettings(){
-  settings.calMeat = num($('calMeat').value) || 0; settings.calOven = num($('calOven').value) || 0;
-  settings.early = num($('setEarly').value) ?? 5; settings.dangerHrs = num($('setDanger').value) ?? 4;
-  LS.set('gp_settings', settings);
-}
+function saveSettings(){ settings.calMeat = num($('calMeat').value) || 0; settings.calOven = num($('calOven').value) || 0; settings.early = num($('setEarly').value) ?? 5; settings.dangerHrs = num($('setDanger').value) ?? 4; LS.set('gp_settings', settings); }
 
 // ---------- Utils ----------
 function num(v){ if (v === '' || v == null) return null; const n = Number(v); return isNaN(n) ? null : n; }
-function round1(v){ return v == null ? null : Math.round(v * 10) / 10; }
-function avg(a){ return a.reduce((x,y) => x + y, 0) / a.length; }
-function median(a){ const s = [...a].sort((x,y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m-1] + s[m]) / 2; }
-function fmtMin(m){ m = Math.round(m); return m >= 60 ? `${Math.floor(m/60)} h ${m%60} min` : `${m} min`; }
-function fmtTime(d){ return d.toLocaleTimeString('en-AU', {hour:'numeric', minute:'2-digit'}); }
+function r1(v){ return v == null ? null : Math.round(v * 10) / 10; }
+function avg(a){ return a.reduce((x, y) => x + y, 0) / a.length; }
+function median(a){ const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m-1] + s[m]) / 2; }
+function fmtMin(m){ m = Math.max(0, Math.round(m)); return m >= 60 ? (Math.floor(m/60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '')) : m + ' min'; }
+function fmtShort(m){ m = Math.max(0, Math.round(m)); return m >= 60 ? Math.floor(m/60) + 'h ' + String(m % 60).padStart(2,'0') + 'm' : m + ' min'; }
+function fmtTime(d){ return d.toLocaleTimeString('en-AU', {hour:'numeric', minute:'2-digit'}).replace(/\s/g, '').toLowerCase(); }
+function hhmm(d){ return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0'); }
 function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // ---------- Init ----------
 (function init(){
-  const sel = $('selPreset');
-  let grp = null;
-  for (const c of CUTS){
-    if (c.g !== grp?.label){ grp = document.createElement('optgroup'); grp.label = c.g; sel.appendChild(grp); }
-    const o = document.createElement('option'); o.value = c.id; o.textContent = c.n; grp.appendChild(o);
-  }
-  if (cook){
-    sel.value = cook.cut; $('inTarget').value = cook.target ?? ''; $('inDial').value = cook.dial ?? '';
-    $('inWeight').value = cook.weight ?? ''; $('inEat').value = cook.eatAt ?? '';
-    liveBuf = cook.samples.slice(-400);
-  } else { $('inTarget').value = CUTS[0].t; }
-  renderDoneness(cutById(sel.value));
-  $('inWeight').addEventListener('input', () => renderDoneness(cutById(sel.value)));
-  $('calMeat').value = settings.calMeat; $('calOven').value = settings.calOven;
-  $('setEarly').value = settings.early; $('setDanger').value = settings.dangerHrs;
+  const sel = $('selCut'); let grp = null;
+  for (const c of CUTS){ if (c.g !== grp?.label){ grp = document.createElement('optgroup'); grp.label = c.g; sel.appendChild(grp); }
+    grp.insertAdjacentHTML('beforeend', `<option value="${c.id}">${c.n}</option>`); }
+  sel.value = draft.cut; $('inWeight').value = draft.weight ?? ''; $('inEat').value = draft.eatAt ?? '';
+  document.querySelectorAll('#segWhen button').forEach(b => {
+    b.classList.toggle('on', +b.dataset.h === draft.whenH);
+    b.onclick = () => { draft.whenH = +b.dataset.h; draft.choice = 'main'; document.querySelectorAll('#segWhen button').forEach(x => x.classList.toggle('on', x === b));
+      $('inEat').classList.toggle('hide', draft.whenH !== 0); if (draft.whenH === 0 && !$('inEat').value) $('inEat').value = hhmm(new Date(Date.now() + 3 * 3600000)); plan(); };
+  });
+  $('inEat').classList.toggle('hide', draft.whenH !== 0);
+  $('calMeat').value = settings.calMeat; $('calOven').value = settings.calOven; $('setEarly').value = settings.early; $('setDanger').value = settings.dangerHrs;
+  if (cook) liveBuf = cook.samples.slice(-400);
+  renderDone();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-  render();
+  addEventListener('resize', () => cook && render());
+  setInterval(() => { if (page === 'cook' && !cook) plan(); }, 60000);
+  go('cook');
 })();

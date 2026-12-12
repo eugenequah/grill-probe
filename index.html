@@ -2,168 +2,181 @@
 <html lang="en-AU">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1c1917">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#12202b">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <title>Probe</title>
 <style>
-  :root{--bg:#1c1917;--card:#292524;--line:#44403c;--txt:#f5f5f4;--mut:#a8a29e;--meat:#f97316;--oven:#60a5fa;--ok:#22c55e;--warn:#eab308;--bad:#ef4444}
-  *{box-sizing:border-box}
-  body{margin:0;font-family:system-ui,-apple-system,Roboto,sans-serif;background:var(--bg);color:var(--txt);padding:12px 12px 90px}
-  h2{font-size:15px;margin:0 0 8px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
-  .card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px}
-  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-  .grow{flex:1}
-  button{background:#57534e;color:var(--txt);border:0;border-radius:10px;padding:12px 14px;font-size:15px;font-weight:600}
-  button.primary{background:var(--meat);color:#1c1917}
-  button.danger{background:var(--bad)}
-  button.small{padding:8px 10px;font-size:13px}
-  select,input,textarea{background:#1c1917;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:15px;width:100%}
-  label{font-size:13px;color:var(--mut);display:block;margin:8px 0 4px}
-  .big{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .temp{background:#1c1917;border-radius:12px;padding:12px;text-align:center}
-  .temp .v{font-size:44px;font-weight:700;line-height:1.1}
-  .temp .l{font-size:13px;color:var(--mut)}
-  .meat .v{color:var(--meat)} .oven .v{color:var(--oven)}
-  .status{font-size:13px;color:var(--mut)}
-  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--bad);margin-right:6px}
-  .dot.on{background:var(--ok)}
-  .msg{padding:10px 12px;border-radius:10px;margin-top:8px;font-size:15px;line-height:1.35}
-  .msg.ok{background:#14532d} .msg.warn{background:#713f12} .msg.bad{background:#7f1d1d} .msg.info{background:#1e3a5f}
-  canvas{width:100%;height:220px;display:block}
-  nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0c0a09;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-  nav button{flex:1;background:none;border-radius:0;color:var(--mut);padding:16px 0}
-  nav button.act{color:var(--meat)}
-  .hide{display:none!important}
-  .hist{border-bottom:1px solid var(--line);padding:10px 0}
-  .hist:last-child{border:0}
-  .stars button{background:#1c1917;border:1px solid var(--line);padding:8px 0;flex:1}
-  .stars button.sel{background:var(--meat);color:#1c1917}
-  .small{font-size:13px;color:var(--mut)}
-  #alarm{position:fixed;inset:0;background:rgba(127,29,29,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9;padding:24px;text-align:center}
-  #alarm .t{font-size:28px;font-weight:700;margin-bottom:24px}
+:root{--bg:#12202b;--sf:#1a2c3a;--sf2:#22384a;--ln:#2c4558;--ink:#eef2f4;--mut:#8ea3b3;--ember:#ff8a3d;--steel:#8fb8d6;--ok:#7bc47f;--warn:#f2c14e;--bad:#ff6b5e;
+  --disp:'Barlow Semi Condensed',system-ui,sans-serif;--body:Barlow,system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 var(--body);display:flex;flex-direction:column;height:100dvh;overflow:hidden;padding-top:env(safe-area-inset-top)}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;background:var(--sf2);padding:12px 14px;font-weight:600;min-height:44px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
+.cta{background:var(--ember);color:#1a1208;font-family:var(--disp);font-size:19px;letter-spacing:.01em;width:100%}
+.ghost{background:transparent;border:1px solid var(--ln)}
+select,input,textarea{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:10px 12px;width:100%;font-size:16px;min-height:44px}
+label{display:block;font-size:13px;color:var(--mut);margin:0 0 4px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px 6px}
+header h1{font:700 22px var(--disp);margin:0;letter-spacing:.01em}
+.conn{display:flex;align-items:center;gap:8px;background:var(--sf);border-radius:999px;padding:6px 12px 6px 10px;font-size:14px;min-height:36px;font-weight:500}
+.conn i{width:8px;height:8px;border-radius:50%;background:var(--bad)}
+.conn.on i{background:var(--ok)}
+main{flex:1;display:flex;flex-direction:column;padding:4px 16px 8px;gap:8px;overflow:hidden}
+.panel{flex:1;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.scroll{overflow-y:auto}
+
+/* plan */
+.q{font:600 20px var(--disp);margin:2px 0 6px}
+.row{display:flex;gap:8px}
+.row>*{flex:1}
+.seg{display:flex;background:var(--sf);border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;background:transparent;padding:8px 4px;min-height:40px;font-size:15px;border-radius:9px;color:var(--mut)}
+.seg button.on{background:var(--sf2);color:var(--ink)}
+.place{font-size:13px;color:var(--mut);line-height:1.35}
+.plan{background:var(--sf);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;flex:1;justify-content:center}
+.oven{display:flex;align-items:baseline;gap:10px}
+.oven b{font:700 52px/1 var(--disp);color:var(--ember)}
+.oven span{color:var(--mut);font-size:15px}
+.tl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;position:relative}
+.tl div{border-top:3px solid var(--ln);padding-top:6px}
+.tl div.c{border-color:var(--ember)}
+.tl div.r{border-color:var(--steel)}
+.tl small{display:block;color:var(--mut);font-size:12px}
+.tl b{font:600 17px var(--disp)}
+.why{font-size:14px;color:var(--mut)}
+.alt{font-size:14px;background:transparent;border:1px solid var(--ln);text-align:left;min-height:0;padding:8px 10px;font-weight:500}
+
+/* live */
+.dial{position:relative;display:grid;place-items:center;flex:0 0 auto}
+.dial svg{width:min(54vw,27dvh);height:auto;display:block}
+.dial .mid{position:absolute;text-align:center}
+.dial .t{font:700 clamp(44px,9dvh,76px)/1 var(--disp);color:var(--ember);font-variant-numeric:tabular-nums}
+.dial .s{font-size:14px;color:var(--mut)}
+.pair{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+.pair div{background:var(--sf);border-radius:12px;padding:8px 4px}
+.pair small{display:block;font-size:12px;color:var(--mut)}
+.pair b{font:600 22px var(--disp);font-variant-numeric:tabular-nums}
+.pair .ov b{color:var(--steel)}
+.line{display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:1.35}
+.line i{flex:0 0 10px;height:10px;border-radius:50%;margin-top:5px;background:var(--steel)}
+.line.ok i{background:var(--ok)}.line.warn i{background:var(--warn)}.line.bad i{background:var(--bad)}
+.chart{flex:1;min-height:70px;position:relative}
+.chart canvas{position:absolute;inset:0;width:100%;height:100%}
+
+nav{display:flex;border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border-radius:0;color:var(--mut);font-weight:500;padding:12px 0}
+nav button.on{color:var(--ink)}
+
+.stars{display:flex;gap:6px}
+.stars button{flex:1;background:var(--sf);padding:8px 0;min-height:42px}
+.stars button.on{background:var(--ember);color:#1a1208}
+.hist{padding:12px 0;border-bottom:1px solid var(--ln);display:flex;gap:10px;align-items:center}
+.hist .m{flex:1}.hist small{display:block;color:var(--mut);font-size:13px}
+.note{font-size:13px;color:var(--mut)}
+#alarm{position:fixed;inset:0;background:rgba(18,32,43,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:24px;text-align:center;z-index:9}
+#alarm p{font:700 30px/1.15 var(--disp);margin:0;color:var(--ember)}
 </style>
 </head>
 <body>
+<div id="alarm" class="hide"><p id="alarmText"></p><button class="cta" style="max-width:280px" onclick="ackAlarm()">OK</button></div>
 
-<div id="alarm" class="hide"><div class="t" id="alarmText"></div><button class="primary" onclick="ackAlarm()">OK</button></div>
+<header>
+  <h1 id="title">Plan the cook</h1>
+  <button class="conn" id="conn" onclick="connect()"><i></i><span id="connText">Connect probe</span></button>
+</header>
 
-<!-- LIVE -->
-<section id="tab-live">
-  <div class="card">
-    <div class="row">
-      <div class="grow status"><span class="dot" id="dot"></span><span id="connText">Not connected</span></div>
-      <button class="primary small" id="btnConnect" onclick="connect()">Connect probe</button>
+<main>
+  <!-- PLAN -->
+  <section class="panel" id="p-plan">
+    <div>
+      <div class="q">What are we cooking?</div>
+      <div class="row">
+        <div style="flex:2"><select id="selCut" aria-label="Cut" onchange="cutChanged()"></select></div>
+        <div><input id="inWeight" type="number" inputmode="numeric" placeholder="Weight g" aria-label="Weight in grams" oninput="plan()"></div>
+      </div>
+      <div class="seg" id="segDone" style="margin-top:8px"></div>
+      <div class="place" id="place" style="margin-top:6px"></div>
     </div>
-    <div class="big" style="margin-top:12px">
-      <div class="temp meat"><div class="l">Meat</div><div class="v" id="vMeat">--</div></div>
-      <div class="temp oven"><div class="l">Oven at the meat</div><div class="v" id="vOven">--</div></div>
+    <div>
+      <div class="q">When do you want to eat?</div>
+      <div class="seg" id="segWhen">
+        <button data-h="1">In 1 hr</button><button data-h="2">In 2 hr</button><button data-h="4">In 4 hr</button><button data-h="0">Pick time</button>
+      </div>
+      <input id="inEat" type="time" class="hide" style="margin-top:8px" aria-label="Eat at" onchange="plan()">
     </div>
-  </div>
+    <div class="plan" id="planBox"></div>
+    <button class="cta" id="btnStart" onclick="startCook()">Start cook</button>
+  </section>
 
-  <div class="card">
-    <h2>This cook</h2>
-    <div class="row">
-      <div class="grow"><label>Cut</label><select id="selPreset" onchange="presetChanged()"></select></div>
-      <div style="width:100px"><label>Target °C</label><input id="inTarget" type="number" inputmode="decimal" onchange="targetChanged()"></div>
+  <!-- LIVE -->
+  <section class="panel hide" id="p-live">
+    <div class="dial">
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <circle cx="100" cy="100" r="86" fill="none" stroke="#22384a" stroke-width="12" stroke-dasharray="405 540" transform="rotate(135 100 100)" stroke-linecap="round"/>
+        <circle id="arc" cx="100" cy="100" r="86" fill="none" stroke="#ff8a3d" stroke-width="12" stroke-dasharray="0 540" transform="rotate(135 100 100)" stroke-linecap="round"/>
+      </svg>
+      <div class="mid"><div class="t" id="vMeat">--</div><div class="s" id="vCut"></div></div>
     </div>
-    <div class="row">
-      <div class="grow"><label>Oven dial °C</label><input id="inDial" type="number" inputmode="numeric" onchange="metaChanged()"></div>
-      <div class="grow"><label>Weight (g)</label><input id="inWeight" type="number" inputmode="numeric" onchange="metaChanged()"></div>
-      <div class="grow"><label>Eat at</label><input id="inEat" type="time" onchange="metaChanged()"></div>
+    <div class="pair">
+      <div class="ov"><small>Oven at meat</small><b id="vOven">--</b></div>
+      <div><small>Target</small><b id="vTarget">--</b></div>
+      <div><small>Ready</small><b id="vReady">--</b></div>
     </div>
-    <div id="lastTime"></div>
-    <div class="row" style="margin-top:12px">
-      <button class="primary grow" id="btnStart" onclick="startCook()">Start cook</button>
-      <button class="danger grow hide" id="btnStop" onclick="stopCook()">Finish and review</button>
-    </div>
-  </div>
+    <div class="line" id="lEta"><i></i><span></span></div>
+    <div class="line" id="lAdv"><i></i><span></span></div>
+    <div class="line" id="lSafe"><i></i><span></span></div>
+    <div class="chart"><canvas id="chart"></canvas></div>
+    <div class="row"><button class="ghost" onclick="editTarget()">Change target</button><button class="cta" onclick="stopCook()">Finish cook</button></div>
+  </section>
 
-  <div class="card">
-    <h2>Progress</h2>
-    <div id="eta" class="msg info">Connect the probe to see progress.</div>
-    <div id="advice"></div>
-    <div id="safety"></div>
-    <div id="danger"></div>
-  </div>
+  <!-- REVIEW -->
+  <section class="panel hide scroll" id="p-review">
+    <div class="note" id="revSummary"></div>
+    <div><label>Doneness</label><div class="stars" data-k="doneness"><button data-v="under">Under</button><button data-v="right">Just right</button><button data-v="over">Over</button></div></div>
+    <div><label>Juiciness</label><div class="stars" data-k="juicy"></div></div>
+    <div><label>Skin or crust</label><div class="stars" data-k="crust"></div></div>
+    <div><label>Overall</label><div class="stars" data-k="overall"></div></div>
+    <div class="row"><div><label>Rested (min)</label><input id="revRest" type="number" inputmode="numeric"></div></div>
+    <div><label>What would you change next time?</label><textarea id="revNotes" rows="3"></textarea></div>
+    <button class="cta" onclick="saveReview()">Save review</button>
+  </section>
 
-  <div class="card">
-    <h2>Chart</h2>
-    <canvas id="chart"></canvas>
-    <div class="small"><span style="color:var(--meat)">■</span> meat &nbsp; <span style="color:var(--oven)">■</span> oven &nbsp; dashed: target</div>
-  </div>
-</section>
+  <!-- HISTORY -->
+  <section class="panel hide" id="p-history">
+    <div class="scroll" style="flex:1" id="histList"></div>
+    <div class="row"><button class="ghost" onclick="exportData()">Export</button><button class="ghost" onclick="$('fileImport').click()">Import</button></div>
+    <input type="file" id="fileImport" accept=".json" class="hide" onchange="importData(this)">
+  </section>
 
-<!-- REVIEW -->
-<section id="tab-review" class="hide">
-  <div class="card">
-    <h2>How did it turn out?</h2>
-    <div id="revSummary" class="small"></div>
-    <label>Doneness</label>
-    <div class="row stars" data-k="doneness">
-      <button data-v="under">Under</button><button data-v="right">Just right</button><button data-v="over">Over</button>
-    </div>
-    <label>Juiciness (1 dry, 5 very juicy)</label><div class="row stars" data-k="juicy"></div>
-    <label>Skin or crust (1 poor, 5 great)</label><div class="row stars" data-k="crust"></div>
-    <label>Overall (1 to 5)</label><div class="row stars" data-k="overall"></div>
-    <label>Rest time (min)</label><input id="revRest" type="number" inputmode="numeric">
-    <label>What would you change next time?</label><textarea id="revNotes" rows="4"></textarea>
-    <div class="row" style="margin-top:12px">
-      <button class="primary grow" onclick="saveReview()">Save review</button>
-    </div>
-  </div>
-</section>
-
-<!-- HISTORY -->
-<section id="tab-history" class="hide">
-  <div class="card">
-    <h2>Cook history</h2>
-    <div id="histList"></div>
-  </div>
-  <div class="card">
-    <h2>Backup</h2>
-    <div class="row">
-      <button class="grow" onclick="exportData()">Export all cooks</button>
-      <button class="grow" onclick="document.getElementById('fileImport').click()">Import</button>
-      <input type="file" id="fileImport" accept=".json" class="hide" onchange="importData(this)">
-    </div>
-  </div>
-</section>
-
-<!-- SETTINGS -->
-<section id="tab-settings" class="hide">
-  <div class="card">
-    <h2>Calibration</h2>
-    <div class="small">Put the probe in iced water (should read 0°C) and boiling water (about 100°C). Enter any correction here.</div>
-    <div class="row">
-      <div class="grow"><label>Meat offset °C</label><input id="calMeat" type="number" step="0.1" onchange="saveSettings()"></div>
-      <div class="grow"><label>Oven offset °C</label><input id="calOven" type="number" step="0.1" onchange="saveSettings()"></div>
-    </div>
-    <div class="small" id="rawView" style="margin-top:8px"></div>
-  </div>
-  <div class="card">
-    <h2>Alerts</h2>
-    <label>Early warning (°C before target)</label><input id="setEarly" type="number" onchange="saveSettings()">
-    <label>Danger-zone warning after (hours in 5 to 60°C)</label><input id="setDanger" type="number" step="0.5" onchange="saveSettings()">
-    <div class="row" style="margin-top:10px"><button class="grow" onclick="testAlarm()">Test alarm</button><button class="grow" onclick="askNotify()">Allow notifications</button></div>
-  </div>
-  <div class="card">
-    <h2>Practice</h2>
-    <div class="small">Demo mode simulates a cook so you can try the app without the probe.</div>
-    <div class="row" style="margin-top:8px"><button class="grow" onclick="startDemo()">Start demo</button></div>
-  </div>
-  <div class="card small">
-    Safety targets follow Food Standards Australia New Zealand (poultry and mince 75°C in the thickest part). The time-at-temperature option uses NZ MPI holds (65°C for 15 min, 70°C for 3 min). Timing and oven advice are estimates. Always check the thickest part before serving.
-  </div>
-</section>
+  <!-- SETTINGS -->
+  <section class="panel hide scroll" id="p-settings">
+    <div class="q">Calibration</div>
+    <div class="note">In iced water the meat reading should be 0°C; in boiling water about 100°C. Enter any difference as a correction.</div>
+    <div class="row"><div><label>Meat correction °C</label><input id="calMeat" type="number" step="0.1" onchange="saveSettings()"></div><div><label>Oven correction °C</label><input id="calOven" type="number" step="0.1" onchange="saveSettings()"></div></div>
+    <div class="note" id="rawView"></div>
+    <div class="q">Alerts</div>
+    <div class="row"><div><label>Early warning, °C before target</label><input id="setEarly" type="number" onchange="saveSettings()"></div><div><label>Warn after hours at 5 to 60°C</label><input id="setDanger" type="number" step="0.5" onchange="saveSettings()"></div></div>
+    <div class="row"><button class="ghost" onclick="testAlarm()">Test alarm</button><button class="ghost" onclick="askNotify()">Allow notifications</button></div>
+    <div class="q">Try it</div>
+    <button class="ghost" onclick="startDemo()">Run a pretend cook</button>
+    <div class="note">Targets follow Food Standards Australia New Zealand: poultry and mince 75°C in the thickest part. Chicken also counts as safe after holding 70°C for 3 minutes or 65°C for 15 minutes (NZ MPI). Times and oven advice are estimates that improve as you review cooks.</div>
+  </section>
+</main>
 
 <nav>
-  <button class="act" data-tab="live" onclick="showTab('live')">Live</button>
-  <button data-tab="history" onclick="showTab('history')">History</button>
-  <button data-tab="settings" onclick="showTab('settings')">Settings</button>
+  <button class="on" data-p="cook" onclick="go('cook')">Cook</button>
+  <button data-p="history" onclick="go('history')">History</button>
+  <button data-p="settings" onclick="go('settings')">Settings</button>
 </nav>
-
 <script src="app.js"></script>
 </body>
 </html>
