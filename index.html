@@ -3,91 +3,115 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#12202b">
+<meta name="theme-color" content="#08121a">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <title>Probe</title>
 <style>
-:root{--bg:#12202b;--sf:#1a2c3a;--sf2:#22384a;--ln:#2c4558;--ink:#eef2f4;--mut:#8ea3b3;--ember:#ff8a3d;--steel:#8fb8d6;--ok:#7bc47f;--warn:#f2c14e;--bad:#ff6b5e;
+:root{--bg:#08121a;--ink:#eef3f6;--mut:#7f97a8;--glass:rgba(255,255,255,.045);--edge:rgba(255,255,255,.09);
+  --ember:#ff8a3d;--gold:#ffc46b;--steel:#8fc3e6;--ok:#6fd39a;--warn:#ffc857;--bad:#ff6b5e;--glow:rgba(255,138,61,0);
   --disp:'Barlow Semi Condensed',system-ui,sans-serif;--body:Barlow,system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.4 var(--body);display:flex;flex-direction:column;height:100dvh;overflow:hidden;padding-top:env(safe-area-inset-top)}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 var(--body);display:flex;flex-direction:column;height:100dvh;overflow:hidden;padding-top:env(safe-area-inset-top);position:relative}
+body::before{content:'';position:fixed;left:-30%;right:-30%;top:-15%;height:70%;background:radial-gradient(closest-side,var(--glow),transparent 75%);pointer-events:none;transition:background 1.5s;z-index:0}
+body::after{content:'';position:fixed;inset:0;background:radial-gradient(120% 70% at 50% 115%,rgba(143,195,230,.08),transparent 60%);pointer-events:none;z-index:0}
+header,main,nav{position:relative;z-index:1}
 button,select,input,textarea{font:inherit;color:inherit}
-button{cursor:pointer;border:0;border-radius:12px;background:var(--sf2);padding:12px 14px;font-weight:600;min-height:44px}
+button{cursor:pointer;border:1px solid var(--edge);border-radius:14px;background:var(--glass);padding:12px 14px;font-weight:600;min-height:44px;transition:transform .12s,background .2s}
+button:active{transform:scale(.97)}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
-.cta{background:var(--ember);color:#1a1208;font-family:var(--disp);font-size:19px;letter-spacing:.01em;width:100%}
-.ghost{background:transparent;border:1px solid var(--ln)}
-select,input,textarea{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:10px 12px;width:100%;font-size:16px;min-height:44px}
+.cta{background:linear-gradient(135deg,var(--ember),#ffa65a);border:0;color:#1d1006;font:700 19px var(--disp);letter-spacing:.02em;width:100%;box-shadow:0 8px 28px -12px rgba(255,138,61,.8)}
+.ghost{background:transparent}
+select,input,textarea{background:var(--glass);border:1px solid var(--edge);border-radius:14px;padding:10px 12px;width:100%;font-size:16px;min-height:44px;color-scheme:dark}
+option,optgroup{background:#10202c}
 label{display:block;font-size:13px;color:var(--mut);margin:0 0 4px}
 .hide{display:none!important}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 
-header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px 6px}
-header h1{font:700 22px var(--disp);margin:0;letter-spacing:.01em}
-.conn{display:flex;align-items:center;gap:8px;background:var(--sf);border-radius:999px;padding:6px 12px 6px 10px;font-size:14px;min-height:36px;font-weight:500}
+header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px 4px}
+header h1{font:600 22px var(--disp);margin:0;letter-spacing:.01em}
+.conn{display:flex;align-items:center;gap:8px;border-radius:999px;padding:6px 12px 6px 10px;font-size:14px;min-height:36px;font-weight:500}
 .conn i{width:8px;height:8px;border-radius:50%;background:var(--bad)}
 .conn.on i{background:var(--ok)}
-main{flex:1;display:flex;flex-direction:column;padding:4px 16px 8px;gap:8px;overflow:hidden}
-.panel{flex:1;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.conn.on.tick i{animation:ping .9s ease-out}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(111,211,154,.7)}100%{box-shadow:0 0 0 9px rgba(111,211,154,0)}}
+main{flex:1;display:flex;flex-direction:column;padding:4px 16px 8px;overflow:hidden}
+.panel{flex:1;display:flex;flex-direction:column;gap:9px;overflow:hidden}
 .scroll{overflow-y:auto}
+.glass{background:var(--glass);border:1px solid var(--edge);border-radius:18px;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 
-/* plan */
-.q{font:600 20px var(--disp);margin:2px 0 6px}
+.q{font:600 19px var(--disp);margin:2px 0 6px;letter-spacing:.01em}
 .row{display:flex;gap:8px}
 .row>*{flex:1}
-.seg{display:flex;background:var(--sf);border-radius:12px;padding:3px;gap:3px}
-.seg button{flex:1;background:transparent;padding:8px 4px;min-height:40px;font-size:15px;border-radius:9px;color:var(--mut)}
-.seg button.on{background:var(--sf2);color:var(--ink)}
+.seg{display:flex;padding:3px;gap:3px;border-radius:14px}
+.seg button{flex:1;background:transparent;border:0;padding:8px 4px;min-height:40px;font-size:15px;border-radius:11px;color:var(--mut)}
+.seg button.on{background:rgba(255,255,255,.1);color:var(--ink)}
 .place{font-size:13px;color:var(--mut);line-height:1.35}
-.plan{background:var(--sf);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;flex:1;justify-content:center}
+.plan{padding:16px;display:flex;flex-direction:column;gap:12px;flex:1;justify-content:center}
 .oven{display:flex;flex-direction:column;gap:2px}
-.oven b{font:700 52px/1 var(--disp);color:var(--ember)}
+.oven b{font:700 56px/1 var(--disp);background:linear-gradient(90deg,var(--ember),var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent;width:max-content}
 .oven span{color:var(--mut);font-size:15px}
-.tl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;position:relative}
-.tl div{border-top:3px solid var(--ln);padding-top:6px}
-.tl div.c{border-color:var(--ember)}
-.tl div.r{border-color:var(--steel)}
+.bar{display:flex;height:6px;gap:3px}
+.bar i{display:block;height:100%;border-radius:3px}
+.tl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
 .tl small{display:block;color:var(--mut);font-size:12px}
 .tl b{font:600 17px var(--disp)}
 .why{font-size:14px;color:var(--mut)}
-.alt{font-size:14px;background:transparent;border:1px solid var(--ln);text-align:left;min-height:0;padding:8px 10px;font-weight:500}
+.alt{font-size:14px;text-align:left;min-height:0;padding:9px 12px;font-weight:500}
 
-/* live */
-.dial{position:relative;display:grid;place-items:center;flex:0 0 auto}
-.dial svg{width:min(54vw,27dvh);height:auto;display:block}
+.dial{position:relative;display:grid;place-items:center;flex:0 0 auto;margin-top:2px}
+.dial svg{width:min(58vw,27dvh);height:auto;display:block;overflow:visible}
+#arc{filter:drop-shadow(0 0 6px rgba(255,138,61,.55));transition:stroke-dasharray .8s ease}
 .dial .mid{position:absolute;text-align:center}
-.dial .t{font:700 clamp(36px,7dvh,60px)/1 var(--disp);color:var(--ember);font-variant-numeric:tabular-nums}
-.dial .s{font-size:14px;color:var(--mut)}
-.pair{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
-.pair div{background:var(--sf);border-radius:12px;padding:8px 4px}
-.pair small{display:block;font-size:12px;color:var(--mut)}
-.pair b{font:600 22px var(--disp);font-variant-numeric:tabular-nums}
-.pair .ov b{color:var(--steel)}
+.dial .t{font:600 clamp(36px,7dvh,60px)/1 var(--disp);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.dial .s{font-size:13px;color:var(--mut);margin-top:2px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tile{text-align:left;padding:9px 10px;border-radius:16px;display:flex;flex-direction:column;gap:1px;min-height:0}
+.tile small{font-size:12px;color:var(--mut);font-weight:500}
+.tile b{font:600 23px/1.1 var(--disp);font-variant-numeric:tabular-nums}
+.tile em{font-style:normal;font-size:12px;color:var(--mut);font-weight:500;display:flex;align-items:center;gap:4px}
+.tile em svg{width:11px;height:11px;opacity:.7;flex:none}
+.tile.ov b{color:var(--steel)}
+.feed{display:flex;flex-direction:column;gap:6px}
 .line{display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:1.35}
-.line i{flex:0 0 10px;height:10px;border-radius:50%;margin-top:5px;background:var(--steel)}
-.line.ok i{background:var(--ok)}.line.warn i{background:var(--warn)}.line.bad i{background:var(--bad)}
+.line i{flex:0 0 8px;height:8px;border-radius:50%;margin-top:6px;color:var(--steel);background:currentColor;box-shadow:0 0 10px currentColor}
+.line.ok i{color:var(--ok)}.line.warn i{color:var(--warn)}.line.bad i{color:var(--bad)}
 .chart{flex:1;min-height:70px;position:relative}
 .chart canvas{position:absolute;inset:0;width:100%;height:100%}
 
-nav{display:flex;border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;background:none;border-radius:0;color:var(--mut);font-weight:500;padding:12px 0}
+nav{display:flex;border-top:1px solid var(--edge);padding-bottom:env(safe-area-inset-bottom);background:rgba(8,18,26,.7);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+nav button{flex:1;background:none;border:0;border-radius:0;color:var(--mut);font-weight:500;padding:12px 0}
 nav button.on{color:var(--ink)}
 
 .stars{display:flex;gap:6px}
-.stars button{flex:1;background:var(--sf);padding:8px 0;min-height:42px}
-.stars button.on{background:var(--ember);color:#1a1208}
-.hist{padding:12px 0;border-bottom:1px solid var(--ln);display:flex;gap:10px;align-items:center}
+.stars button{flex:1;padding:8px 0;min-height:42px}
+.stars button.on{background:var(--ember);color:#1d1006;border-color:transparent}
+.hist{padding:12px 0;border-bottom:1px solid var(--edge);display:flex;gap:10px;align-items:center}
 .hist .m{flex:1}.hist small{display:block;color:var(--mut);font-size:13px}
 .note{font-size:13px;color:var(--mut)}
-#alarm{position:fixed;inset:0;background:rgba(18,32,43,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:24px;text-align:center;z-index:9}
-#alarm p{font:700 30px/1.15 var(--disp);margin:0;color:var(--ember)}
+
+.sheet{position:fixed;inset:0;z-index:8;background:rgba(4,10,15,.55);display:flex;align-items:flex-end;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.sheet-in{width:100%;background:#0f1e29;border-top:1px solid var(--edge);border-radius:22px 22px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px;animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(30px);opacity:0}}
+.step{display:flex;align-items:center;gap:12px}
+.step button{width:64px;height:64px;font:600 30px var(--disp);border-radius:18px}
+.step output{flex:1;text-align:center;font:700 64px/1 var(--disp);font-variant-numeric:tabular-nums}
+#shBody{display:flex;flex-direction:column;gap:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:36px;padding:6px 12px;font-weight:500;font-size:14px;border-radius:999px}
+#alarm{position:fixed;inset:0;background:rgba(8,18,26,.95);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:24px;text-align:center;z-index:9}
+#alarm p{font:700 32px/1.15 var(--disp);margin:0;background:linear-gradient(90deg,var(--ember),var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
 </style>
 </head>
 <body>
 <div id="alarm" class="hide"><p id="alarmText"></p><button class="cta" style="max-width:280px" onclick="ackAlarm()">OK</button></div>
+<div id="sheet" class="sheet hide" onclick="if(event.target===this)closeSheet()">
+  <div class="sheet-in"><div class="q" id="shTitle" style="margin:0"></div><div id="shBody"></div>
+  <div class="row"><button class="ghost" onclick="closeSheet()">Cancel</button><button class="cta" id="shOk">Set</button></div></div>
+</div>
 
 <header>
   <h1 id="title">Plan the cook</h1>
@@ -95,7 +119,6 @@ nav button.on{color:var(--ink)}
 </header>
 
 <main>
-  <!-- PLAN -->
   <section class="panel" id="p-plan">
     <div>
       <div class="q">What are we cooking?</div>
@@ -103,42 +126,44 @@ nav button.on{color:var(--ink)}
         <div style="flex:2"><select id="selCut" aria-label="Cut" onchange="cutChanged()"></select></div>
         <div><input id="inWeight" type="number" inputmode="numeric" placeholder="Weight g" aria-label="Weight in grams" oninput="plan()"></div>
       </div>
-      <div class="seg" id="segDone" style="margin-top:8px"></div>
+      <div class="seg glass" id="segDone" style="margin-top:8px"></div>
       <div class="place" id="place" style="margin-top:6px"></div>
     </div>
     <div>
       <div class="q">When do you want to eat?</div>
-      <div class="seg" id="segWhen">
+      <div class="seg glass" id="segWhen">
         <button data-h="1">In 1 hr</button><button data-h="2">In 2 hr</button><button data-h="4">In 4 hr</button><button data-h="0">Pick time</button>
       </div>
       <input id="inEat" type="time" class="hide" style="margin-top:8px" aria-label="Eat at" onchange="plan()">
     </div>
-    <div class="plan" id="planBox"></div>
+    <div class="plan glass" id="planBox"></div>
     <button class="cta" id="btnStart" onclick="startCook()">Start cook</button>
   </section>
 
-  <!-- LIVE -->
   <section class="panel hide" id="p-live">
     <div class="dial">
       <svg viewBox="0 0 200 200" aria-hidden="true">
-        <circle cx="100" cy="100" r="86" fill="none" stroke="#22384a" stroke-width="12" stroke-dasharray="405 540" transform="rotate(135 100 100)" stroke-linecap="round"/>
-        <circle id="arc" cx="100" cy="100" r="86" fill="none" stroke="#ff8a3d" stroke-width="12" stroke-dasharray="0 540" transform="rotate(135 100 100)" stroke-linecap="round"/>
+        <defs><linearGradient id="g" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#ff7a2e"/><stop offset="1" stop-color="#ffc46b"/></linearGradient></defs>
+        <circle cx="100" cy="100" r="86" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="10" stroke-dasharray="405 540" transform="rotate(135 100 100)" stroke-linecap="round"/>
+        <circle cx="100" cy="100" r="74" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="1.2" stroke-dasharray="1 6.25" transform="rotate(135 100 100)"/>
+        <circle id="arc" cx="100" cy="100" r="86" fill="none" stroke="url(#g)" stroke-width="10" stroke-dasharray="0 540" transform="rotate(135 100 100)" stroke-linecap="round"/>
       </svg>
       <div class="mid"><div class="t" id="vMeat">--</div><div class="s" id="vCut"></div></div>
     </div>
-    <div class="pair">
-      <div class="ov"><small>Oven at meat</small><b id="vOven">--</b></div>
-      <div><small>Target</small><b id="vTarget">--</b></div>
-      <div><small>Ready</small><b id="vReady">--</b></div>
+    <div class="tiles">
+      <button class="tile ov glass" onclick="openDial()"><small>Oven air</small><b id="vOven">--</b><em><span id="vDial">Set dial</span><svg viewBox="0 0 12 12"><path d="M8.5 1.5l2 2-6.5 6.5H2V8z" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></em></button>
+      <button class="tile glass" onclick="openTarget()"><small>Target</small><b id="vTarget">--</b><em><span>inside</span><svg viewBox="0 0 12 12"><path d="M8.5 1.5l2 2-6.5 6.5H2V8z" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></em></button>
+      <button class="tile glass" onclick="openEat()"><small>Ready</small><b id="vReady">--</b><em><span id="vEat">Set eat time</span><svg viewBox="0 0 12 12"><path d="M8.5 1.5l2 2-6.5 6.5H2V8z" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></em></button>
     </div>
-    <div class="line" id="lEta"><i></i><span></span></div>
-    <div class="line" id="lAdv"><i></i><span></span></div>
-    <div class="line" id="lSafe"><i></i><span></span></div>
+    <div class="feed">
+      <div class="line" id="lAdv"><i></i><span></span></div>
+      <div class="line" id="lEta"><i></i><span></span></div>
+      <div class="line" id="lSafe"><i></i><span></span></div>
+    </div>
     <div class="chart"><canvas id="chart"></canvas></div>
-    <div class="row"><button class="ghost" onclick="editTarget()">Change target</button><button class="cta" onclick="stopCook()">Finish cook</button></div>
+    <button class="cta" onclick="stopCook()">Finish cook</button>
   </section>
 
-  <!-- REVIEW -->
   <section class="panel hide scroll" id="p-review">
     <div class="note" id="revSummary"></div>
     <div><label>Doneness</label><div class="stars" data-k="doneness"><button data-v="under">Under</button><button data-v="right">Just right</button><button data-v="over">Over</button></div></div>
@@ -150,15 +175,15 @@ nav button.on{color:var(--ink)}
     <button class="cta" onclick="saveReview()">Save review</button>
   </section>
 
-  <!-- HISTORY -->
   <section class="panel hide" id="p-history">
     <div class="scroll" style="flex:1" id="histList"></div>
     <div class="row"><button class="ghost" onclick="exportData()">Export</button><button class="ghost" onclick="$('fileImport').click()">Import</button></div>
     <input type="file" id="fileImport" accept=".json" class="hide" onchange="importData(this)">
   </section>
 
-  <!-- SETTINGS -->
   <section class="panel hide scroll" id="p-settings">
+    <div class="q">Your oven</div>
+    <div class="note" id="ovenModel"></div>
     <div class="q">Calibration</div>
     <div class="note">In iced water the meat reading should be 0°C; in boiling water about 100°C. Enter any difference as a correction.</div>
     <div class="row"><div><label>Meat correction °C</label><input id="calMeat" type="number" step="0.1" onchange="saveSettings()"></div><div><label>Oven correction °C</label><input id="calOven" type="number" step="0.1" onchange="saveSettings()"></div></div>
@@ -168,7 +193,7 @@ nav button.on{color:var(--ink)}
     <div class="row"><button class="ghost" onclick="testAlarm()">Test alarm</button><button class="ghost" onclick="askNotify()">Allow notifications</button></div>
     <div class="q">Try it</div>
     <button class="ghost" onclick="startDemo()">Run a pretend cook</button>
-    <div class="note">Targets follow Food Standards Australia New Zealand: poultry and mince 75°C in the thickest part. Chicken also counts as safe after holding 70°C for 3 minutes or 65°C for 15 minutes (NZ MPI). Times and oven advice are estimates that improve as you review cooks.</div>
+    <div class="note">Targets follow Food Standards Australia New Zealand: poultry and mince 75°C in the thickest part. Chicken also counts as safe after holding 70°C for 3 minutes or 65°C for 15 minutes (NZ MPI). Times and oven advice are estimates that improve as you log the dial and review cooks.</div>
   </section>
 </main>
 

@@ -86,6 +86,7 @@ function onPacket(dv){
 }
 function onReading(meat, oven, raw, at){
   const now = at || Date.now();
+  const cn = $('conn'); cn.classList.remove('tick'); void cn.offsetWidth; cn.classList.add('tick');
   live = {meat, oven, raw, t:now};
   const last = liveBuf[liveBuf.length - 1];
   if (!last || now - last.t >= 5000){
@@ -144,10 +145,10 @@ function makePlan(){
   const cut = cutById(draft.cut), target = draft.target ?? cut.t;
   if (cut.whole && !draft.weight) return {need:'weight', cut};
   const eat = eatTime(); if (!eat) return {need:'time', cut};
-  const lf = learnFactor(cut.id), k = kModel(cut, draft.weight) * lf, off = dialOffset();
+  const lf = learnFactor(cut.id), k = kModel(cut, draft.weight) * lf;
   const start = live.meat != null && live.meat < 30 ? live.meat : 4;
   const avail = (eat - Date.now()) / 60000 - cut.rest - 5;
-  const at = dial => minutesAt(k, dial + off, start, target);
+  const at = dial => minutesAt(k, dial + offsetAt(dial), start, target);
   const [lo, pref, hi] = cut.oven;
   const opt = dial => { const m = at(dial); return {dial, mins:m, putIn:new Date(eat - (m + cut.rest) * 60000)}; };
   const p = {cut, target, eat, learned: lf !== 1, options: []};
@@ -176,10 +177,11 @@ function plan(){
   const now = m.putIn - Date.now() < 5 * 60000;
   box.innerHTML = `
     <div class="oven"><b>${m.dial}°C</b><span>${m.label} heat, ${p.target}°C inside</span></div>
+    <div class="bar">${planBar(m, p)}</div>
     <div class="tl">
-      <div class="c"><small>Oven in</small><b>${now ? 'Now' : fmtTime(m.putIn)}</b></div>
-      <div class="c"><small>Cook</small><b>${fmtShort(m.mins)}</b></div>
-      <div class="r"><small>Rest</small><b>${p.cut.rest ? p.cut.rest + ' min' : 'None'}</b></div>
+      <div><small>Oven in</small><b>${now ? 'Now' : fmtTime(m.putIn)}</b></div>
+      <div><small>Cook</small><b>${fmtShort(m.mins)}</b></div>
+      <div><small>Rest</small><b>${p.cut.rest ? p.cut.rest + ' min' : 'None'}</b></div>
       <div><small>Eat</small><b>${fmtTime(p.eat)}</b></div>
     </div>
     <div class="why" style="${m.late ? 'color:var(--warn)' : ''}">${m.why} ${p.learned ? 'Timing adjusted from your past cooks.' : 'First estimate: it learns from each cook.'}</div>
@@ -200,7 +202,7 @@ function setDone(t){ draft.target = t; renderDone(); plan(); }
 function startCook(){
   const c = cutById(draft.cut), m = curPlan?.pick;
   cook = {id:'c' + Date.now(), start: live.t || Date.now(), cut:c.id, cutName:c.n, target:draft.target ?? c.t, weight:draft.weight,
-    dial: m?.dial ?? null, eatAt: curPlan?.eat ? hhmm(curPlan.eat) : null, planMins: m ? Math.round(m.mins) : null, safety: !!c.s, samples: []};
+    dial: m?.dial ?? null, eatAt: curPlan?.eat ? hhmm(curPlan.eat) : null, planMins: m ? Math.round(m.mins) : null, safety: !!c.s, samples: [], dialLog: m?.dial != null ? [{t: live.t || Date.now(), d: m.dial}] : []};
   fired = {}; LS.set('gp_current', cook); keepAwake(); askNotify(true); go('cook');
 }
 function stopCook(){
@@ -209,9 +211,70 @@ function stopCook(){
   cooks.unshift(cook); LS.set('gp_cooks', cooks); reviewCook = cook; cook = null; LS.set('gp_current', null);
   openReview(reviewCook);
 }
-function editTarget(){
-  const n = num(prompt('Target temperature °C', cook.target));
-  if (n != null){ cook.target = n; fired.target = fired.early = false; LS.set('gp_current', cook); render(); }
+// ---------- Oven model: dial vs air at the meat ----------
+const SETTLE = 12;   // minutes an oven takes to settle after a dial change
+function dialLogOf(c){ if (!c.dialLog) c.dialLog = c.dial != null ? [{t:c.start, d:c.dial}] : []; return c.dialLog; }
+function dialNow(){ const l = cook ? dialLogOf(cook) : []; return l.length ? l[l.length-1] : null; }
+// Settled stretches of a cook: average air temp minus the dial that was set.
+function segOffsets(c){
+  const log = dialLogOf(c), out = [];
+  log.forEach((e, i) => {
+    const t0 = e.t + SETTLE * 60000, t1 = i + 1 < log.length ? log[i+1].t : (c.end || live.t);
+    const s = c.samples.filter(x => x.o != null && x.t >= t0 && x.t <= t1);
+    if (s.length >= 10) out.push({d:e.d, off: avg(s.map(x => x.o)) - e.d});
+  });
+  return out;
+}
+function offsetAt(d){
+  if (cook){ const cur = segOffsets(cook).filter(x => x.d === d); if (cur.length) return cur[cur.length-1].off; }
+  const all = cooks.flatMap(segOffsets); if (!all.length) return 0;
+  const near = all.filter(x => Math.abs(x.d - d) <= 30);
+  return median((near.length ? near : all).map(x => x.off));
+}
+function dialFor(air){ let d = air - offsetAt(air); d = air - offsetAt(d); return Math.round(d / 10) * 10; }
+function ovenModelText(){
+  const all = cooks.flatMap(segOffsets);
+  if (!all.length) return 'Log the dial setting during cooks (tap Oven air) and the app learns how far your oven runs from its dial.';
+  const by = {}; for (const x of all){ const k = Math.round(x.d / 20) * 20; (by[k] = by[k] || []).push(x.off); }
+  return 'Learned so far: ' + Object.keys(by).sort((a,b) => a - b).map(k => { const o = Math.round(median(by[k])); return `around dial ${k}, air at the meat runs ${o >= 0 ? '+' : ''}${o}°C`; }).join('; ') + '.';
+}
+
+// ---------- Sheets ----------
+function openSheet(title, html, onOk){
+  $('shTitle').textContent = title; $('shBody').innerHTML = html; $('sheet').classList.remove('hide');
+  $('shOk').onclick = () => { onOk(); closeSheet(); if (cook) LS.set('gp_current', cook); render(); };
+}
+function closeSheet(){ $('sheet').classList.add('hide'); }
+function stepper(id, val, step){ return `<div class="step"><button onclick="bump('${id}',-${step})" aria-label="Lower">−</button><output id="${id}">${val}</output><button onclick="bump('${id}',${step})" aria-label="Higher">+</button></div>`; }
+function bump(id, d){ const o = $(id); o.textContent = Math.max(0, (+o.textContent || 0) + d); }
+function chips(vals, id, fmt){ return `<div class="chips">${vals.map(v => `<button onclick="$('${id}').textContent=${v}">${fmt ? fmt(v) : v}</button>`).join('')}</div>`; }
+function openDial(){
+  if (!cook) return;
+  const c = cutById(cook.cut), cur = dialNow()?.d ?? lastAdvice.dial ?? c.oven[1], vals = [];
+  for (let v = c.oven[0]; v <= c.oven[2]; v += 20) vals.push(v);
+  const hint = lastAdvice.dial != null && lastAdvice.dial !== dialNow()?.d ? `<div class="note">Suggested now: dial ${lastAdvice.dial}°C.</div>` : '<div class="note">Enter what the oven dial is set to. The app compares it with the air temperature at the meat.</div>';
+  openSheet('Oven dial setting', hint + stepper('shDial', cur, 10) + chips(vals, 'shDial', v => v + '°'), () => {
+    const d = +$('shDial').textContent, l = dialLogOf(cook);
+    if (!l.length || l[l.length-1].d !== d){ l.push({t: live.t || Date.now(), d}); cook.dial = d; fired.resp = false; }
+  });
+}
+function openTarget(){
+  if (!cook) return;
+  const c = cutById(cook.cut), vals = c.red ? DONE.map(d => d.t) : [c.t];
+  openSheet('Target inside the meat', stepper('shTgt', cook.target, 1) + chips(vals, 'shTgt', v => v + '°'), () => {
+    cook.target = +$('shTgt').textContent; fired.target = fired.early = false;
+  });
+}
+function openEat(){
+  if (!cook) return;
+  const base = cook.eatAt || hhmm(new Date(Date.now() + 3600000));
+  openSheet('When do you want to eat?', `<input id="shEat" type="time" value="${base}" style="font-size:28px;text-align:center;min-height:64px">
+    <div class="chips"><button onclick="shiftEat(-15)">15 min earlier</button><button onclick="shiftEat(15)">15 min later</button><button onclick="shiftEat(30)">30 min later</button><button onclick="shiftEat(60)">1 hr later</button></div>`, () => { cook.eatAt = $('shEat').value || null; });
+}
+function shiftEat(m){ const [h, mm] = $('shEat').value.split(':').map(Number), d = new Date(); d.setHours(h, mm + m, 0, 0); $('shEat').value = hhmm(d); }
+function planBar(m, p){
+  const tot = (p.eat - m.putIn) / 60000, c = m.mins / tot * 100, r = p.cut.rest / tot * 100;
+  return `<i style="flex:${c};background:linear-gradient(90deg,var(--ember),var(--gold))"></i>${p.cut.rest ? `<i style="flex:${r};background:var(--steel)"></i>` : ''}<i style="flex:${Math.max(100 - c - r, 2)};background:rgba(255,255,255,.12)"></i>`;
 }
 function summarise(c){
   const ov = c.samples.filter(x => x.o != null).map(x => x.o), ms = c.samples.filter(x => x.m != null).map(x => x.m);
@@ -272,7 +335,65 @@ function checkAlarms(){
 }
 
 // ---------- Render ----------
-function line(id, cls, text){ const el = $(id); el.className = 'line ' + (cls || ''); el.classList.toggle('hide', !text); el.querySelector('span').textContent = text || ''; }
+let lastAdvice = {};
+function line(id, cls, html){ const el = $(id); el.className = 'line ' + (cls || ''); el.classList.toggle('hide', !html); el.querySelector('span').innerHTML = html || ''; }
+function eatDate(){
+  if (!cook?.eatAt) return null;
+  const [hh, mm] = cook.eatAt.split(':').map(Number), d = new Date(live.t || Date.now()); d.setHours(hh, mm, 0, 0);
+  if (d < (live.t || Date.now()) - 3 * 3600000) d.setDate(d.getDate() + 1);
+  return d;
+}
+// Air temperature the meat will see: what the oven is settling to, or what it is now.
+function projectedAir(a){
+  const dn = dialNow(); const age = dn ? (live.t - dn.t) / 60000 : 99;
+  return age < SETTLE ? {air: dn.d + offsetAt(dn.d), settling: true, until: new Date(dn.t + SETTLE * 60000)} : {air: a.oven, settling: false};
+}
+function etaWith(a, A, tgt){
+  if (!a || a.meat == null) return null;
+  if (a.meat >= tgt) return 0;
+  if (a.k > 0 && A > tgt + .5) return Math.log((A - a.meat) / (A - tgt)) / a.k;
+  return Infinity;
+}
+function advise(a, pa, eta){
+  const c = cutById(cook.cut), t = cook.target, m = live.meat, eat = eatDate(), dn = dialNow(), cur = dn?.d;
+  const [lo, , hi] = c.oven, rest = c.rest;
+  if (m >= t){
+    if (eat && eat - live.t > (rest + 15) * 60000) return {cls:'ok', text:`Ready early. Rest it under foil, or hold it in the oven at <b>dial 80</b> to keep it above 60°C until about ${fmtTime(new Date(eat - rest * 60000))}.`};
+    return null;
+  }
+  if (!a || !(a.k > 0)) return null;
+  // Did the oven respond to the last change?
+  const log = cook.dialLog || [];
+  if (log.length > 1){
+    const e = log[log.length-1], p = log[log.length-2], age = (live.t - e.t) / 60000, exp = e.d - p.d;
+    if (age >= 10 && age <= 30 && Math.abs(exp) >= 15){
+      const before = cook.samples.filter(x => x.o != null && x.t <= e.t && x.t > e.t - 180000).map(x => x.o);
+      const after = cook.samples.filter(x => x.o != null && x.t > live.t - 180000).map(x => x.o);
+      if (before.length && after.length && (avg(after) - avg(before)) * Math.sign(exp) < .3 * Math.abs(exp))
+        return {cls:'bad', text:`The oven has not responded to dial ${e.d}°C. Check the dial and that the door is shut.`};
+    }
+  }
+  if (pa.settling) return {cls:'', text:`Oven settling at dial ${cur}°C. Next check about ${fmtTime(pa.until)}.`};
+  if (!eat) return {cls:'', text: cur == null ? 'Tap Oven air to log the dial, and Ready to set when you want to eat.' : 'Tap Ready to set when you want to eat, and the app will coach the oven.'};
+  const M = (eat - live.t) / 60000 - rest;
+  const solve = mins => { const e = Math.exp(-a.k * mins); return (t - e * m) / (1 - e); };
+  if (M <= 3){
+    const d = Math.min(hi, dialFor(solve(20)));
+    return {cls:'bad', dial:d, text:`Behind for ${fmtTime(eat)}. Set the dial to <b>${d}°C</b> and push the meal back to about ${fmtTime(new Date(live.t + ((etaWith(a, d + offsetAt(d), t) || 30) + rest) * 60000))}.`};
+  }
+  const needAir = solve(M), need = Math.max(lo, Math.min(hi, dialFor(needAir)));
+  const ref = cur ?? dialFor(a.oven);
+  if (eta !== Infinity && Math.abs(eta - M) <= 10 || Math.abs(need - ref) < 10)
+    return {cls:'ok', dial:ref, text:`On track for ${fmtTime(eat)}. Leave the dial${cur != null ? ' at ' + cur + '°C' : ''}.`};
+  if (need > ref){
+    const atMax = need >= hi && needAir > hi + offsetAt(hi) + 5;
+    if (atMax){ const e2 = etaWith(a, hi + offsetAt(hi), t); return {cls:'bad', dial:hi, text:`Running late for ${fmtTime(eat)}. Set the dial to <b>${hi}°C</b> (the most for this cut); ready about ${fmtTime(new Date(live.t + (e2 || 0) * 60000))}.`}; }
+    return {cls:'warn', dial:need, text:`Running late for ${fmtTime(eat)}. Set the dial to <b>${need}°C</b>${cur != null ? ' (now ' + cur + ')' : ''}.`};
+  }
+  if (need <= lo) return {cls:'', dial:lo, text:`Well ahead of ${fmtTime(eat)}. <b>${lo}°C</b> is the lowest safe dial for this cut; rest it under foil if it finishes early.`};
+  return {cls:'', dial:need, text:`Ahead of ${fmtTime(eat)}. Turn the dial down to <b>${need}°C</b>${cur != null ? ' (now ' + cur + ')' : ''} for a gentler, juicier finish.`};
+}
+
 function render(){
   $('rawView').textContent = live.raw ? 'Last reading from the probe: ' + live.raw : '';
   if (!cook || page !== 'cook') return;
@@ -280,12 +401,14 @@ function render(){
   $('vMeat').textContent = m == null ? '--' : m.toFixed(1) + '°';
   $('vCut').textContent = cook.cutName;
   $('vOven').textContent = live.oven == null ? '--' : Math.round(live.oven) + '°';
+  const dn = dialNow(); $('vDial').textContent = dn ? 'Dial ' + dn.d + '°' : 'Set dial';
   $('vTarget').textContent = t + '°';
+  const eat = eatDate(); $('vEat').textContent = eat ? 'Eat ' + fmtTime(eat) : 'Set eat time';
   const s0 = cook.samples.find(x => x.m != null)?.m ?? 4, frac = m == null ? 0 : Math.max(0, Math.min(1, (m - s0) / Math.max(t - s0, 1)));
   $('arc').setAttribute('stroke-dasharray', `${(405 * frac).toFixed(1)} 540`);
-  $('arc').setAttribute('stroke', frac >= 1 ? '#7bc47f' : '#ff8a3d');
+  document.documentElement.style.setProperty('--glow', frac >= 1 ? 'rgba(111,211,154,.22)' : `rgba(255,138,61,${(.06 + .2 * frac).toFixed(3)})`);
 
-  const a = analyse(), eta = etaMin(a, t);
+  const a = analyse(), pa = a ? projectedAir(a) : null, eta = a ? etaWith(a, pa.air, t) : null;
   $('vReady').textContent = eta == null || eta === Infinity ? '--' : eta === 0 ? 'Now' : fmtTime(new Date(live.t + eta * 60000));
   if (m == null) line('lEta', '', 'Waiting for the probe.');
   else if (!a) line('lEta', '', 'Measuring how fast it heats. Estimate in a few minutes.');
@@ -293,44 +416,58 @@ function render(){
   else if (eta === Infinity) line('lEta', 'warn', `Not heating fast enough to reach ${t}°C.`);
   else line('lEta', '', `About ${fmtMin(eta)} to go, rising ${a.slope.toFixed(1)}°C a minute.`);
 
-  let adv = null, cls = '';
-  if (a && cook.eatAt && m < t){
-    const [hh, mm] = cook.eatAt.split(':').map(Number), eat = new Date(live.t); eat.setHours(hh, mm, 0, 0);
-    if (eat < live.t - 3600000) eat.setDate(eat.getDate() + 1);
-    const M = (eat - live.t) / 60000 - cutById(cook.cut).rest;
-    if (M <= 5){ cls = 'bad'; adv = `Behind for ${fmtTime(eat)}. Turn the oven right up or push the meal back.`; }
-    else if (a.k > 0){
-      const e = Math.exp(-a.k * M), need = Math.max((t - e * m) / (1 - e), t + 25), diff = need - a.oven;
-      if (eta !== Infinity && Math.abs(eta - M) <= 10){ cls = 'ok'; adv = `On track for ${fmtTime(eat)}. Leave the oven as it is.`; }
-      else if (diff > 0){ cls = 'warn'; adv = `Running late for ${fmtTime(eat)}. Turn the oven up about ${Math.min(Math.round(diff / 5) * 5, 60)}°C.`; }
-      else adv = `Ahead of ${fmtTime(eat)}. You could turn the oven down about ${Math.min(Math.round(-diff / 5) * 5, 60)}°C.`;
-    }
-  }
+  let adv = m != null ? advise(a, pa || {}, eta) : null;
   const dm = dangerMin(cook);
-  if (!adv && dm > 60 && m < 60){ cls = dm > settings.dangerHrs * 60 ? 'bad' : 'warn'; adv = `${fmtMin(dm)} so far between 5 and 60°C.`; }
-  line('lAdv', cls, adv);
+  if ((!adv || adv.cls === 'ok') && dm > 60 && m < 60) adv = {cls: dm > settings.dangerHrs * 60 ? 'bad' : 'warn', text:`${fmtMin(dm)} so far between 5 and 60°C. Keep the oven hot enough to move it along.`};
+  lastAdvice = adv || {};
+  line('lAdv', adv?.cls, adv?.text);
   const sf = safetyStatus(cook); line('lSafe', sf.ok ? 'ok' : '', sf.text);
-  checkAlarms(); drawChart(t);
+  checkAlarms(); drawChart(t, a, pa, eta, eat);
 }
 
-function drawChart(tgt){
+function drawChart(tgt, a, pa, eta, eat){
   const cv = $('chart'), dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   if (!W || !H) return;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   const g = cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
   const src = (cook ? cook.samples : liveBuf).filter(x => x.m != null || x.o != null);
   if (src.length < 2) return;
-  const t0 = src[0].t, t1 = src[src.length-1].t, vals = src.flatMap(x => [x.m, x.o]).filter(v => v != null).concat(tgt);
-  const ymax = Math.ceil((Math.max(...vals) + 5) / 25) * 25, L = 4, R = 34, T = 6, B = 16;
-  const X = t => L + (t - t0) / Math.max(t1 - t0, 1) * (W - L - R), Y = v => T + (1 - v / ymax) * (H - T - B);
-  g.font = '11px Barlow, system-ui'; g.fillStyle = '#8ea3b3'; g.strokeStyle = '#2c4558'; g.lineWidth = 1;
+  const now = live.t, t0 = src[0].t;
+  let tEnd = now;
+  const proj = [];
+  if (a && pa && eta && eta !== Infinity && eta > 0 && a.k > 0){
+    const A = pa.air, m0 = live.meat, span = Math.min(eta * 1.08, 360);
+    for (let i = 0; i <= 40; i++){ const mins = span * i / 40; proj.push({t: now + mins * 60000, m: A - (A - m0) * Math.exp(-a.k * mins)}); }
+    tEnd = proj[proj.length-1].t;
+  }
+  if (eat && +eat > tEnd && eat - now < 6 * 3600000) tEnd = +eat + 5 * 60000;
+  const vals = src.flatMap(x => [x.m, x.o]).filter(v => v != null).concat(tgt);
+  const ymax = Math.ceil((Math.max(...vals) + 5) / 25) * 25, L = 2, R = 34, T = 14, B = 16;
+  const X = t => L + (t - t0) / Math.max(tEnd - t0, 1) * (W - L - R), Y = v => T + (1 - v / ymax) * (H - T - B);
+  g.font = '11px Barlow, system-ui'; g.lineWidth = 1;
   const step = ymax > 150 ? 50 : 25;
-  for (let v = 0; v <= ymax; v += step){ g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(W - R, Y(v)); g.stroke(); g.fillText(v + '°', W - R + 4, Y(v) + 4); }
-  g.fillText(fmtMin((t1 - t0) / 60000), L, H - 2);
-  g.setLineDash([4,4]); g.strokeStyle = '#ff8a3d'; g.beginPath(); g.moveTo(L, Y(tgt)); g.lineTo(W - R, Y(tgt)); g.stroke(); g.setLineDash([]);
-  const draw = (k, col) => { g.strokeStyle = col; g.lineWidth = 2.2; g.beginPath(); let on = 0; for (const p of src){ if (p[k] == null){ on = 0; continue; } on ? g.lineTo(X(p.t), Y(p[k])) : g.moveTo(X(p.t), Y(p[k])); on = 1; } g.stroke(); };
-  draw('o', '#8fb8d6'); draw('m', '#ff8a3d');
-  g.fillStyle = '#8fb8d6'; g.fillText('oven', L + 2, T + 10); g.fillStyle = '#ff8a3d'; g.fillText('meat', L + 36, T + 10);
+  for (let v = 0; v <= ymax; v += step){ g.strokeStyle = 'rgba(255,255,255,.06)'; g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(W - R, Y(v)); g.stroke(); g.fillStyle = '#56707f'; g.fillText(v + '°', W - R + 6, Y(v) + 4); }
+  // eat marker
+  if (eat && eat <= tEnd){ const x = X(eat); g.strokeStyle = 'rgba(111,211,154,.5)'; g.setLineDash([2,3]); g.beginPath(); g.moveTo(x, T); g.lineTo(x, H - B); g.stroke(); g.setLineDash([]); g.fillStyle = '#6fd39a'; g.textAlign = 'right'; g.fillText('eat ' + fmtTime(eat), x - 4, T - 2); g.textAlign = 'left'; }
+  // target
+  g.setLineDash([4,4]); g.strokeStyle = 'rgba(255,196,107,.55)'; g.beginPath(); g.moveTo(L, Y(tgt)); g.lineTo(W - R, Y(tgt)); g.stroke(); g.setLineDash([]);
+  // oven
+  const path = (pts, k) => { g.beginPath(); let on = 0; for (const p of pts){ if (p[k] == null){ on = 0; continue; } on ? g.lineTo(X(p.t), Y(p[k])) : g.moveTo(X(p.t), Y(p[k])); on = 1; } };
+  g.strokeStyle = '#8fc3e6'; g.lineWidth = 1.8; path(src, 'o'); g.stroke();
+  // meat with fill
+  const mp = src.filter(p => p.m != null);
+  const grd = g.createLinearGradient(0, T, 0, H - B); grd.addColorStop(0, 'rgba(255,138,61,.35)'); grd.addColorStop(1, 'rgba(255,138,61,0)');
+  g.beginPath(); g.moveTo(X(mp[0].t), Y(0)); for (const p of mp) g.lineTo(X(p.t), Y(p.m)); g.lineTo(X(mp[mp.length-1].t), Y(0)); g.closePath(); g.fillStyle = grd; g.fill();
+  g.strokeStyle = '#ff8a3d'; g.lineWidth = 2.4; path(mp, 'm'); g.stroke();
+  // projection
+  if (proj.length){ g.setLineDash([3,4]); g.strokeStyle = 'rgba(255,196,107,.9)'; g.lineWidth = 2; path(proj, 'm'); g.stroke(); g.setLineDash([]); }
+  // now dot
+  const lm = mp[mp.length-1]; g.fillStyle = '#ffc46b'; g.shadowColor = '#ff8a3d'; g.shadowBlur = 10; g.beginPath(); g.arc(X(lm.t), Y(lm.m), 3.5, 0, 7); g.fill(); g.shadowBlur = 0;
+  // dial change ticks
+  for (const e of (cook?.dialLog || [])){ if (e.t < t0) continue; const x = X(e.t); g.fillStyle = '#8fc3e6'; g.fillRect(x - .5, H - B - 6, 1, 6); g.fillText(e.d + '', x + 2, H - B - 1); }
+  g.fillStyle = '#56707f'; g.fillText(fmtMin((now - t0) / 60000) + ' in', L, H - 2);
+  g.fillStyle = '#8fc3e6'; g.fillText('oven', L + 2, T - 2); g.fillStyle = '#ff8a3d'; g.fillText('meat', L + 34, T - 2);
+  if (proj.length){ g.fillStyle = '#ffc46b'; g.fillText('forecast', L + 66, T - 2); }
 }
 
 // ---------- Review ----------
@@ -377,6 +514,7 @@ function go(p){
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.p === (p === 'review' ? 'history' : p)));
   $('title').textContent = {plan:'Plan the cook', live:'Cooking', review:'How did it go?', history:'History', settings:'Settings'}[panel];
   if (panel === 'history') renderHistory();
+  if (panel === 'settings') $('ovenModel').textContent = ovenModelText();
   if (panel === 'plan') plan();
   if (panel === 'live') requestAnimationFrame(render);
 }
