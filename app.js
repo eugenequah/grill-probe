@@ -7,22 +7,22 @@
 // Starting estimates only; corrected per cut from your own finished cooks.
 // whole: scales k by weight^(-2/3). oven: [min, preferred, max] dial °C. rest: minutes.
 const CUTS = [
-  {id:'chk-whole', g:'Chicken', n:'Whole chicken', t:75, s:1, k:.0065, w0:1600, whole:1, oven:[120,190,220], rest:15, p:'Thickest part of the thigh, not touching bone. Check the breast too.'},
-  {id:'chk-thigh', g:'Chicken', n:'Thighs', t:75, s:1, k:.0129, oven:[100,180,220], rest:5, p:'Largest thigh, in from the side, tip in the centre, clear of bone.'},
-  {id:'chk-drum', g:'Chicken', n:'Drumsticks', t:75, s:1, k:.0129, oven:[100,190,220], rest:5, p:'Largest drumstick, from the thick end, beside but not touching the bone.'},
-  {id:'chk-breast', g:'Chicken', n:'Breast', t:75, s:1, k:.0206, oven:[120,180,220], rest:5, p:'In from the side to the centre of the thickest part.'},
-  {id:'chk-wing', g:'Chicken', n:'Wings', t:75, s:1, k:.0128, oven:[140,200,230], rest:0, p:'Largest wing, thickest part of the flat.'},
-  {id:'chk-pieces', g:'Chicken', n:'Mixed pieces', t:75, s:1, k:.0129, oven:[100,180,220], rest:5, p:'Biggest piece on the tray, thickest part, clear of bone.'},
-  {id:'lamb-cutlet', g:'Lamb', n:'Cutlets', t:63, red:1, k:.0299, oven:[160,200,230], rest:5, p:'In from the side to the eye of the largest cutlet, clear of bone.'},
-  {id:'lamb-chop', g:'Lamb', n:'Chops', t:63, red:1, k:.0239, oven:[160,200,230], rest:5, p:'In from the side to the thickest part of the largest chop.'},
-  {id:'lamb-leg', g:'Lamb', n:'Leg', t:63, red:1, k:.00454, w0:2000, whole:1, oven:[120,180,220], rest:15, p:'Centre of the thickest part, not touching bone.'},
-  {id:'lamb-shoulder', g:'Lamb', n:'Shoulder', t:77, red:1, k:.0035, w0:2000, whole:1, oven:[120,160,200], rest:15, p:'Centre of the thickest part, not touching bone.'},
-  {id:'beef-steak', g:'Beef', n:'Steak', t:63, red:1, k:.024, oven:[120,200,230], rest:5, p:'In from the side to the centre of the thickest part.'},
-  {id:'beef-roast', g:'Beef', n:'Roast', t:63, red:1, k:.0068, w0:1500, whole:1, oven:[110,180,220], rest:15, p:'Centre of the thickest part.'},
-  {id:'pork-roast', g:'Pork', n:'Roast or belly', t:70, k:.0052, w0:1500, whole:1, oven:[120,180,220], rest:15, p:'Centre of the thickest part, not in fat or touching bone.'},
-  {id:'pork-chop', g:'Pork', n:'Chops or steaks', t:70, k:.0205, oven:[140,200,230], rest:5, p:'In from the side to the thickest part.'},
-  {id:'mince', g:'Other', n:'Mince, sausages, rissoles', t:75, s:1, k:.0225, oven:[150,200,230], rest:0, p:'Centre of the largest piece.'},
-  {id:'fish', g:'Other', n:'Fish', t:70, k:.0274, oven:[140,200,230], rest:0, p:'Thickest part of the fillet.'},
+  {id:'chk-whole', m:['blast','lowcrisp','classic'], g:'Chicken', n:'Whole chicken', t:75, s:1, k:.0065, w0:1600, whole:1, oven:[120,190,220], rest:15, p:'Thickest part of the thigh, not touching bone. Check the breast too.'},
+  {id:'chk-thigh', m:['blast','lowcrisp','classic'], g:'Chicken', n:'Thighs', t:75, s:1, k:.0129, oven:[100,180,220], rest:5, p:'Largest thigh, in from the side, tip in the centre, clear of bone.'},
+  {id:'chk-drum', m:['blast','lowcrisp','classic'], g:'Chicken', n:'Drumsticks', t:75, s:1, k:.0129, oven:[100,190,220], rest:5, p:'Largest drumstick, from the thick end, beside but not touching the bone.'},
+  {id:'chk-breast', m:['blast','classic'], g:'Chicken', n:'Breast', t:75, s:1, k:.0206, oven:[120,180,220], rest:5, p:'In from the side to the centre of the thickest part.'},
+  {id:'chk-wing', m:['blast','classic'], g:'Chicken', n:'Wings', t:75, s:1, k:.0128, oven:[140,200,230], rest:0, p:'Largest wing, thickest part of the flat.'},
+  {id:'chk-pieces', m:['blast','lowcrisp','classic'], g:'Chicken', n:'Mixed pieces', t:75, s:1, k:.0129, oven:[100,180,220], rest:5, p:'Biggest piece on the tray, thickest part, clear of bone.'},
+  {id:'lamb-cutlet', pan:1, m:['reverse','classic'], g:'Lamb', n:'Cutlets', t:63, red:1, k:.0299, oven:[160,200,230], rest:5, p:'In from the side to the eye of the largest cutlet, clear of bone.'},
+  {id:'lamb-chop', pan:1, m:['reverse','classic'], g:'Lamb', n:'Chops', t:63, red:1, k:.0239, oven:[160,200,230], rest:5, p:'In from the side to the thickest part of the largest chop.'},
+  {id:'lamb-leg', m:['reverse','classic'], g:'Lamb', n:'Leg', t:63, red:1, k:.00454, w0:2000, whole:1, oven:[120,180,220], rest:15, p:'Centre of the thickest part, not touching bone.'},
+  {id:'lamb-shoulder', m:['slow','classic'], g:'Lamb', n:'Shoulder', t:77, red:1, k:.0035, w0:2000, whole:1, oven:[120,160,200], rest:15, p:'Centre of the thickest part, not touching bone.'},
+  {id:'beef-steak', pan:1, m:['reverse','classic'], g:'Beef', n:'Steak', t:63, red:1, k:.024, oven:[120,200,230], rest:5, p:'In from the side to the centre of the thickest part.'},
+  {id:'beef-roast', m:['reverse','classic'], g:'Beef', n:'Roast', t:63, red:1, k:.0068, w0:1500, whole:1, oven:[110,180,220], rest:15, p:'Centre of the thickest part.'},
+  {id:'pork-roast', m:['crackling','classic'], g:'Pork', n:'Roast or belly', t:70, k:.0052, w0:1500, whole:1, oven:[120,180,220], rest:15, p:'Centre of the thickest part, not in fat or touching bone.'},
+  {id:'pork-chop', m:['classic'], g:'Pork', n:'Chops or steaks', t:70, k:.0205, oven:[140,200,230], rest:5, p:'In from the side to the thickest part.'},
+  {id:'mince', m:['classic'], g:'Other', n:'Mince, sausages, rissoles', t:75, s:1, k:.0225, oven:[150,200,230], rest:0, p:'Centre of the largest piece.'},
+  {id:'fish', m:['classic'], g:'Other', n:'Fish', t:70, k:.0274, oven:[140,200,230], rest:0, p:'Thickest part of the fillet.'},
 ];
 const DONE = [{n:'Rare',t:63},{n:'Medium',t:71},{n:'Well done',t:77}];
 const cutById = id => CUTS.find(c => c.id === id) || CUTS[0];
@@ -38,7 +38,7 @@ let cooks = LS.get('gp_cooks', []);
 let cook = LS.get('gp_current', null);
 // v1 cooks used "Chicken: Whole chicken" style names and safetyMode; normalise
 for (const c of [...cooks, cook].filter(Boolean)){ if (c.safety == null) c.safety = c.safetyMode === 'poultry'; }
-let draft = Object.assign({cut:'chk-whole', target:75, weight:null, whenH:1, eatAt:null, choice:'main'}, LS.get('gp_draft', {}));
+let draft = Object.assign({cut:'chk-whole', target:75, weight:null, whenH:1, eatAt:null, method:null}, LS.get('gp_draft', {}));
 let live = {meat:null, oven:null, raw:null, t:0};
 let liveBuf = [];
 let device = null, demoTimer = null, wakeLock = null, fired = {}, reviewCook = null, page = 'cook', curPlan = null;
@@ -141,70 +141,152 @@ function eatTime(){
   if (d < Date.now()) d.setDate(d.getDate() + 1);
   return d;
 }
-function makePlan(){
-  const cut = cutById(draft.cut), target = draft.target ?? cut.t;
-  if (cut.whole && !draft.weight) return {need:'weight', cut};
-  const eat = eatTime(); if (!eat) return {need:'time', cut};
-  const lf = learnFactor(cut.id), k = kModel(cut, draft.weight) * lf;
+// ---------- Methods: what you are trying to achieve, as oven stages ----------
+// Each stage: dial, ends after min minutes or when the meat reaches a temp. flex stages are the ones the coach adjusts.
+const BLAST = 230;   // the probe's oven sensor reads to about 275°C, so blasts stay well below
+const METHODS = {
+  blast: {n:'Blast then roast', goal:'Crisp skin and less time in the danger zone.', build:(c, t, d) => [
+    {name:'Blast', dial:BLAST, min:c.whole ? 20 : 12, tip:'Preheat fully. Pat the skin dry, oil and salt it. Keep the door shut.'},
+    {name:'Roast', dial:d ?? 170, meat:t, flex:1, range:[150, 200], tip:'Turn the dial down. Leave the door shut.'}]},
+  lowcrisp: {n:'Low and slow, crisp finish', goal:'The juiciest meat, with crisp skin at the end.', build:(c, t, d) => [
+    {name:'Low roast', dial:d ?? 130, meat:t - 10, flex:1, range:[110, 160], tip:'Gentle heat keeps it juicy. Skin crisps at the end.'},
+    {name:'Crisp', dial:220, meat:t, tip:'Turn the dial up to crisp the skin. Watch it closely.'}]},
+  reverse: {n:'Reverse sear', goal:'Evenly pink inside with a seared crust.', build:(c, t, d) => [
+    {name:'Low oven', dial:d ?? 110, meat:t - (c.pan ? 7 : 6), flex:1, range:[100, 140], tip:c.pan ? 'Low and even. Get a heavy pan heating near the end.' : 'Low and even, for edge-to-edge colour.'},
+    c.pan ? {name:'Sear', pan:1, min:4, endMeat:t - 1, tip:'Take it out and sear in a smoking-hot pan, 1 to 2 minutes a side. Then rest.'}
+          : {name:'Sear', dial:BLAST, meat:t, tip:'Turn the oven right up to brown the outside.'}]},
+  slow: {n:'Slow roast', goal:'Tender and hands-off.', build:(c, t, d) => [
+    {name:'Slow roast', dial:d ?? 150, meat:t, flex:1, range:[120, 170], tip:'Cover loosely if it browns too fast.'}]},
+  crackling: {n:'Crackling', goal:'Puffed crackling, moist meat.', build:(c, t, d) => [
+    {name:'Blast', dial:BLAST, min:25, tip:'Score and dry the rind, then salt it well. Keep the door shut.'},
+    {name:'Roast', dial:d ?? 170, meat:t, flex:1, range:[150, 200], tip:'Turn the dial down. Leave the door shut.'}]},
+  classic: {n:'Classic roast', goal:'One setting, simple and even.', build:(c, t, d) => [
+    {name:'Roast', dial:d ?? c.oven[1], meat:t, flex:1, range:[c.oven[0], c.oven[2]], tip:'Leave the door shut. The app watches the time.'}]},
+};
+const methodsFor = c => c.m || ['classic'];
+
+// Simulate stages from a given stage and state. Oven air follows the dial with a lag.
+function simulate(phases, from, m0, k, elapsed0, air0){
+  let m = m0, air = air0, t = 0, el = elapsed0 || 0; const traj = [{t:0, m}], ends = [];
+  for (let i = from; i < phases.length; i++){
+    const p = phases[i];
+    if (p.pan){ t += p.min - el; m = Math.max(m, p.endMeat); traj.push({t, m}); ends.push(t); el = 0; continue; }
+    const A = p.dial + offsetAt(p.dial);
+    while (true){
+      if (p.min != null ? el >= p.min : m >= p.meat) break;
+      if (t > 600) return {total: Infinity, traj, ends};
+      air += (A - air) * (1 - Math.exp(-.5 / 8)); m += k * (air - m) * .5; t += .5; el += .5;
+      if (t % 2 === 0) traj.push({t, m});
+    }
+    traj.push({t, m}); ends.push(t); el = 0;
+  }
+  return {total: t, traj, ends};
+}
+function planFor(cut, methodId, target, weight, eat){
+  const meth = METHODS[methodId] || METHODS.classic, lf = learnFactor(cut.id), k = kModel(cut, weight) * lf;
   const start = live.meat != null && live.meat < 30 ? live.meat : 4;
   const avail = (eat - Date.now()) / 60000 - cut.rest - 5;
-  const at = dial => minutesAt(k, dial + offsetAt(dial), start, target);
-  const [lo, pref, hi] = cut.oven;
-  const opt = dial => { const m = at(dial); return {dial, mins:m, putIn:new Date(eat - (m + cut.rest) * 60000)}; };
-  const p = {cut, target, eat, learned: lf !== 1, options: []};
-  if (at(pref) <= avail){
-    p.options.push(Object.assign(opt(pref), {label:'Classic', why:'Classic heat for colour and crisp skin.'}));
-    for (let d = lo; d <= pref - 20; d += 10) if (at(d) <= avail){ p.options.push(Object.assign(opt(d), {label:'Low and slow', why:'Gentler heat for juicier meat. Turn the oven up for the last 15 minutes if you want crisp skin.'})); break; }
-  } else {
-    let d = pref; while (d < hi && at(d) > avail) d += 10;
-    if (at(d) <= avail) p.options.push(Object.assign(opt(d), {label:'Hotter', why:'Hotter than usual to make your time.'}));
-    else {
-      const o = opt(hi), ready = new Date(Date.now() + (o.mins + 5 + cut.rest) * 60000);
-      p.options.push(Object.assign(o, {label:'Fastest', late:true, why:`Too tight. At ${hi}°C it will be ready about ${fmtTime(ready)}.` + (cut.whole ? ' Cutting it into pieces or butterflying it would be much faster.' : '')}));
+  let phases = meth.build(cut, target), sim = simulate(phases, 0, start, k, 0, phases[0].dial ?? 20);
+  const fi = phases.findIndex(p => p.flex), late = sim.total > avail;
+  if (late && fi >= 0){
+    for (let d = phases[fi].dial + 10; d <= phases[fi].range[1]; d += 10){
+      const ph = meth.build(cut, target, d), s2 = simulate(ph, 0, start, k, 0, ph[0].dial ?? 20);
+      phases = ph; sim = s2; if (s2.total <= avail) break;
     }
   }
-  return p;
+  const putIn = new Date(eat - (sim.total + cut.rest) * 60000);
+  return {cut, meth, methodId, target, eat, k, phases, sim, putIn, learned: lf !== 1, late: sim.total > avail,
+    readyAt: sim.total > avail ? new Date(Date.now() + (sim.total + 5 + cut.rest) * 60000) : eat};
+}
+function stepText(p, prev){
+  if (p.pan) return 'Out of the oven, sear in a hot pan';
+  if (!prev) return `In the oven at dial ${p.dial}°C`;
+  return p.dial > prev.dial ? `Turn the dial up to ${p.dial}°C` : `Turn the dial down to ${p.dial}°C`;
+}
+function eatTime(){
+  if (draft.whenH > 0){ const d = new Date(Date.now() + draft.whenH * 3600000); d.setSeconds(0,0); d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5); return d; }
+  if (!draft.eatAt) return null;
+  const [h, m] = draft.eatAt.split(':').map(Number), d = new Date(); d.setHours(h, m, 0, 0);
+  if (d < Date.now()) d.setDate(d.getDate() + 1);
+  return d;
 }
 function plan(){
   draft.weight = num($('inWeight').value);
   if (draft.whenH === 0) draft.eatAt = $('inEat').value || null;
+  const cut = cutById(draft.cut), ms = methodsFor(cut);
+  if (!ms.includes(draft.method)) draft.method = ms[0];
   LS.set('gp_draft', draft);
-  const p = curPlan = makePlan(), box = $('planBox');
-  if (p.need === 'weight'){ box.innerHTML = '<div class="why">Add the weight so the timing fits this size.</div>'; return; }
-  if (p.need === 'time'){ box.innerHTML = '<div class="why">Pick a time to eat.</div>'; return; }
-  const i = draft.choice === 'alt' && p.options[1] ? 1 : 0, m = p.options[i], other = p.options[1 - i];
-  p.pick = m;
-  const now = m.putIn - Date.now() < 5 * 60000;
+  $('segMethod').innerHTML = ms.map(id => `<button class="${id === draft.method ? 'on' : ''}" onclick="setMethod('${id}')">${METHODS[id].n}</button>`).join('');
+  $('segMethod').classList.toggle('hide', ms.length < 2);
+  const box = $('planBox'), eat = eatTime();
+  curPlan = null;
+  if (cut.whole && !draft.weight){ box.innerHTML = '<div class="why">Add the weight so the timing fits this size.</div>'; return; }
+  if (!eat){ box.innerHTML = '<div class="why">Pick a time to eat.</div>'; return; }
+  const p = curPlan = planFor(cut, draft.method, draft.target ?? cut.t, draft.weight, eat);
+  const best = cooks.filter(c => c.cut === cut.id && (c.method || 'classic') === p.methodId && c.review?.overall).sort((a, b) => b.review.overall - a.review.overall)[0];
+  const putNow = p.putIn - Date.now() < 5 * 60000, t0 = putNow ? Date.now() : +p.putIn;
+  const rows = [];
+  if (p.phases[0].dial != null) rows.push([putNow ? 'Now' : fmtTime(new Date(t0 - 15 * 60000)), `Preheat to ${p.phases[0].dial}°C`]);
+  p.phases.forEach((ph, i) => {
+    const at = i === 0 ? t0 : t0 + p.sim.ends[i-1] * 60000;
+    rows.push([i === 0 ? (putNow ? 'Then' : fmtTime(new Date(at))) : fmtTime(new Date(at)),
+      i === 0 ? (ph.dial != null ? `In the oven, ${ph.name.toLowerCase()} at ${ph.dial}°C` : 'In the oven') : stepText(ph, p.phases[i-1]),
+      i === 0 ? '' : p.phases[i-1].meat != null ? `at ${p.phases[i-1].meat}°C inside` : p.phases[i-1].min ? `after ${p.phases[i-1].min} min` : '']);
+  });
+  rows.push([fmtTime(new Date(t0 + p.sim.total * 60000)), `Out at ${p.target}°C`, cut.rest ? `rest ${cut.rest} min` : '']);
+  rows.push([fmtTime(p.late ? p.readyAt : p.eat), 'Eat', '']);
   box.innerHTML = `
-    <div class="oven"><b>${m.dial}°C</b><span>${m.label} heat, ${p.target}°C inside</span></div>
-    <div class="bar">${planBar(m, p)}</div>
-    <div class="tl">
-      <div><small>Oven in</small><b>${now ? 'Now' : fmtTime(m.putIn)}</b></div>
-      <div><small>Cook</small><b>${fmtShort(m.mins)}</b></div>
-      <div><small>Rest</small><b>${p.cut.rest ? p.cut.rest + ' min' : 'None'}</b></div>
-      <div><small>Eat</small><b>${fmtTime(p.eat)}</b></div>
-    </div>
-    <div class="why" style="${m.late ? 'color:var(--warn)' : ''}">${m.why} ${p.learned ? 'Timing adjusted from your past cooks.' : 'First estimate: it learns from each cook.'}</div>
-    ${other ? `<button class="alt" onclick="pick('${i ? 'main' : 'alt'}')">${other.label} instead: ${other.dial}°C, oven in ${fmtTime(other.putIn)}</button>` : ''}`;
+    <div class="goal"><b>${p.meth.n}</b><span>${p.meth.goal}</span></div>
+    <div class="steps">${rows.map(r => `<div><time>${r[0]}</time><span>${r[1]}${r[2] ? `<small>${r[2]}</small>` : ''}</span></div>`).join('')}</div>
+    <div class="why" style="${p.late ? 'color:var(--warn)' : ''}">${p.late ? `Too tight for ${fmtTime(p.eat)}; ready about ${fmtTime(p.readyAt)}.${cut.whole ? ' Butterflying or cutting it up is much faster.' : ''} ` : ''}${best ? `Your best with this method: ${best.review.overall}/5. ` : ''}${p.learned ? 'Timing adjusted from your past cooks.' : 'First estimate: it learns from each cook.'}</div>
+    <div class="why">Probe: ${cut.p}</div>`;
 }
-function pick(c){ draft.choice = c; plan(); }
-function cutChanged(){ const c = cutById($('selCut').value); draft.cut = c.id; draft.target = c.t; draft.choice = 'main'; renderDone(); plan(); }
+function setMethod(id){ draft.method = id; plan(); }
+function cutChanged(){ const c = cutById($('selCut').value); draft.cut = c.id; draft.target = c.t; draft.method = methodsFor(c)[0]; renderDone(); plan(); }
 function renderDone(){
   const c = cutById(draft.cut), seg = $('segDone');
   if (c.red){ seg.classList.remove('hide'); seg.innerHTML = DONE.map(d => `<button class="${draft.target === d.t ? 'on' : ''}" onclick="setDone(${d.t})">${d.n} ${d.t}°</button>`).join(''); }
   else { seg.classList.add('hide'); seg.innerHTML = ''; }
-  $('place').textContent = 'Probe: ' + c.p;
   $('inWeight').placeholder = c.whole ? 'Weight g' : 'Total g';
 }
 function setDone(t){ draft.target = t; renderDone(); plan(); }
 
 // ---------- Cook lifecycle ----------
 function startCook(){
-  const c = cutById(draft.cut), m = curPlan?.pick;
-  cook = {id:'c' + Date.now(), start: live.t || Date.now(), cut:c.id, cutName:c.n, target:draft.target ?? c.t, weight:draft.weight,
-    dial: m?.dial ?? null, eatAt: curPlan?.eat ? hhmm(curPlan.eat) : null, planMins: m ? Math.round(m.mins) : null, safety: !!c.s, samples: [], dialLog: m?.dial != null ? [{t: live.t || Date.now(), d: m.dial}] : []};
+  const c = cutById(draft.cut), p = curPlan;
+  const phases = p ? p.phases : METHODS.classic.build(c, draft.target ?? c.t);
+  const now = live.t || Date.now();
+  cook = {id:'c' + Date.now(), start: now, cut:c.id, cutName:c.n, target:draft.target ?? c.t, weight:draft.weight,
+    method: p?.methodId || 'classic', phases, phase: 0, phaseStart: now, k: p?.k ?? kModel(c, draft.weight),
+    dial: phases[0].dial ?? null, eatAt: p?.eat ? hhmm(p.eat) : null, planMins: p ? Math.round(p.sim.total) : null, safety: !!c.s, samples: [],
+    dialLog: phases[0].dial != null ? [{t: now, d: phases[0].dial}] : []};
   fired = {}; LS.set('gp_current', cook); keepAwake(); askNotify(true); go('cook');
 }
+// Older cooks have no stages: treat them as one flexible roast.
+function phasesOf(c){
+  if (!c.phases){ const cut = cutById(c.cut); c.phases = METHODS.classic.build(cut, c.target, c.dial ?? undefined); c.phase = 0; c.phaseStart = c.start; }
+  const last = c.phases[c.phases.length - 1]; if (last.meat != null) last.meat = c.target;
+  return c.phases;
+}
+function logDial(d){
+  const l = dialLogOf(cook);
+  if (!l.length || l[l.length-1].d !== d){ l.push({t: live.t || Date.now(), d}); cook.dial = d; fired.resp = false; }
+  const ph = phasesOf(cook)[cook.phase]; if (ph?.flex) ph.dial = d;
+  LS.set('gp_current', cook);
+}
+// Move to the next stage when its time or temperature is reached, and tell the cook what to do.
+function checkPhase(){
+  const ph = phasesOf(cook), i = cook.phase, p = ph[i];
+  if (!p || i >= ph.length - 1 || live.meat == null) return;
+  const el = (live.t - cook.phaseStart) / 60000;
+  const done = p.min != null ? el >= p.min : live.meat >= p.meat;
+  if (!done) return;
+  cook.phase = i + 1; cook.phaseStart = live.t; const n = ph[i + 1];
+  LS.set('gp_current', cook);
+  const say = n.pan ? `${n.tip}` : `${stepText(n, p)}. ${n.tip}`;
+  alarm(say, () => { if (n.dial != null) logDial(n.dial); render(); }, n.dial != null ? `Done, dial at ${n.dial}°C` : 'Done');
+}
+
 // A cook left open, then reused days later: save the old part to History and keep the new part live.
 const STALE = 3 * 3600000;
 function splitStale(){
@@ -270,8 +352,7 @@ function openDial(){
   for (let v = c.oven[0]; v <= c.oven[2]; v += 20) vals.push(v);
   const hint = lastAdvice.dial != null && lastAdvice.dial !== dialNow()?.d ? `<div class="note">Suggested now: dial ${lastAdvice.dial}°C.</div>` : '<div class="note">Enter what the oven dial is set to. The app compares it with the air temperature at the meat.</div>';
   openSheet('Oven dial setting', hint + stepper('shDial', cur, 10) + chips(vals, 'shDial', v => v + '°'), () => {
-    const d = +$('shDial').textContent, l = dialLogOf(cook);
-    if (!l.length || l[l.length-1].d !== d){ l.push({t: live.t || Date.now(), d}); cook.dial = d; fired.resp = false; }
+    logDial(+$('shDial').textContent);
   });
 }
 function openTarget(){
@@ -336,17 +417,20 @@ function dangerMin(c){
 let actx = null, beepT = null;
 function beep(){ try{ actx = actx || new AudioContext(); const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = 880; o.connect(g); g.connect(actx.destination);
   g.gain.setValueAtTime(.4, actx.currentTime); g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + .5); o.start(); o.stop(actx.currentTime + .5); }catch(e){} }
-function showAlarm(text, loud){ $('alarmText').textContent = text; $('alarm').classList.remove('hide'); if (loud){ navigator.vibrate?.([400,200,400,200,400]); clearInterval(beepT); beep(); beepT = setInterval(beep, 1200); notify(text); } }
-function alarm(text){ showAlarm(text, true); }
-function ackAlarm(){ $('alarm').classList.add('hide'); clearInterval(beepT); navigator.vibrate?.(0); }
+let alarmCb = null;
+function showAlarm(text, loud, cb, label){ $('alarmText').textContent = text; $('alarmOk').textContent = label || 'OK'; alarmCb = cb || null; $('alarm').classList.remove('hide'); if (loud){ navigator.vibrate?.([400,200,400,200,400]); clearInterval(beepT); beep(); beepT = setInterval(beep, 1200); notify(text); } }
+function alarm(text, cb, label){ showAlarm(text, true, cb, label); }
+function ackAlarm(){ $('alarm').classList.add('hide'); clearInterval(beepT); navigator.vibrate?.(0); const cb = alarmCb; alarmCb = null; cb?.(); }
 function testAlarm(){ alarm('This is the alarm you will hear.'); }
 async function askNotify(quiet){ if (!('Notification' in window)) return; if (Notification.permission === 'default') await Notification.requestPermission(); if (!quiet) showAlarm('Notifications: ' + Notification.permission, false); }
 async function notify(text){ try{ if (Notification.permission !== 'granted') return; const r = await navigator.serviceWorker?.getRegistration(); r ? r.showNotification('Probe', {body:text, tag:'probe', renotify:true, vibrate:[300,100,300]}) : new Notification('Probe', {body:text}); }catch(e){} }
 function checkAlarms(){
   if (!cook || live.meat == null) return; const t = cook.target;
+  if (!$('alarm').classList.contains('hide')) return;
+  checkPhase(); if (!$('alarm').classList.contains('hide')) return;
   if (!fired.early && live.meat >= t - settings.early && live.meat < t){ fired.early = 1; alarm(`Nearly there: ${live.meat.toFixed(0)}°C of ${t}°C`); }
   if (!fired.target && live.meat >= t){ fired.target = 1; alarm(`Ready: ${live.meat.toFixed(0)}°C. Take it out to rest.`); }
-  const sf = safetyStatus(cook); if (sf.ok && !fired.safe && !fired.target){ fired.safe = 1; alarm(sf.text); }
+  const sf = safetyStatus(cook); if (sf.ok && !fired.safe && !fired.target && cook.phase >= phasesOf(cook).length - 1){ fired.safe = 1; alarm(sf.text); }
   if (!fired.batt && live.t - cook.start > 5 * 3600000){ fired.batt = 1; alarm('The probe has been running 5 hours. Its battery usually lasts 5 to 6, so recharge it after this cook.'); }
   if (!fired.danger && dangerMin(cook) > settings.dangerHrs * 60){ fired.danger = 1; alarm(`Over ${settings.dangerHrs} hours between 5 and 60°C. Turn the oven up.`); }
 }
@@ -373,18 +457,31 @@ function etaWith(a, A, tgt){
   if (a.k > 0 && A > tgt + .5) return Math.log((A - a.meat) / (A - tgt)) / a.k;
   return Infinity;
 }
-function advise(a, pa, eta){
-  const c = cutById(cook.cut), t = cook.target, m = live.meat, eat = eatDate(), dn = dialNow(), cur = dn?.d;
-  const [lo, , hi] = c.oven, rest = c.rest;
-  if (m >= t){
+// Forecast the rest of the cook through its remaining stages.
+function forecast(a){
+  if (live.meat == null) return null;
+  const ph = phasesOf(cook), k = a?.k > 0 ? a.k : cook.k || .008;
+  const el = (live.t - (cook.phaseStart || cook.start)) / 60000;
+  return simulate(ph, cook.phase || 0, live.meat, k, el, live.oven ?? ph[cook.phase || 0].dial ?? 20);
+}
+function advise(a, pa, fc){
+  const c = cutById(cook.cut), ph = phasesOf(cook), i = cook.phase || 0, p = ph[i], m = live.meat, eat = eatDate(), dn = dialNow(), cur = dn?.d, rest = c.rest;
+  if (m >= cook.target && i >= ph.length - 1){
     if (eat && eat - live.t > (rest + 15) * 60000) return {cls:'ok', text:`Ready early. Rest it under foil, or hold it in the oven at <b>dial 80</b> to keep it above 60°C until about ${fmtTime(new Date(eat - rest * 60000))}.`};
     return null;
   }
-  if (!a || !(a.k > 0)) return null;
+  const next = ph[i + 1];
+  const lc = x => x.charAt(0).toLowerCase() + x.slice(1);
+  const nextTxt = next ? ` Next: ${lc(stepText(next, p))} ${p.min != null ? 'at ' + fmtTime(new Date(cook.phaseStart + p.min * 60000)) : 'at ' + p.meat + '°C inside'}.` : '';
+  if (!p.flex){
+    const left = p.min != null ? `${Math.max(0, Math.ceil(p.min - (live.t - cook.phaseStart) / 60000))} min left` : `until ${p.meat}°C inside`;
+    return {cls:'', text:`<b>${p.name}</b>${p.pan ? '' : ' at dial ' + p.dial + '°C'}, ${left}. ${p.tip}${nextTxt}`};
+  }
+  if (!a || !(a.k > 0)) return {cls:'', text:`<b>${p.name}</b> at dial ${p.dial}°C. ${p.tip}${nextTxt}`};
   // Did the oven respond to the last change?
   const log = cook.dialLog || [];
   if (log.length > 1){
-    const e = log[log.length-1], p = log[log.length-2], age = (live.t - e.t) / 60000, exp = e.d - p.d;
+    const e = log[log.length-1], q = log[log.length-2], age = (live.t - e.t) / 60000, exp = e.d - q.d;
     if (age >= 10 && age <= 30 && Math.abs(exp) >= 15){
       const before = cook.samples.filter(x => x.o != null && x.t <= e.t && x.t > e.t - 180000).map(x => x.o);
       const after = cook.samples.filter(x => x.o != null && x.t > live.t - 180000).map(x => x.o);
@@ -392,59 +489,61 @@ function advise(a, pa, eta){
         return {cls:'bad', text:`The oven has not responded to dial ${e.d}°C. Check the dial and that the door is shut.`};
     }
   }
-  if (pa.settling) return {cls:'', text:`Oven settling at dial ${cur}°C. Next check about ${fmtTime(pa.until)}.`};
-  if (!eat) return {cls:'', text: cur == null ? 'Tap Oven air to log the dial, and Ready to set when you want to eat.' : 'Tap Ready to set when you want to eat, and the app will coach the oven.'};
-  const M = (eat - live.t) / 60000 - rest;
-  const solve = mins => { const e = Math.exp(-a.k * mins); return (t - e * m) / (1 - e); };
+  if (pa.settling) return {cls:'', text:`<b>${p.name}</b>: oven settling at dial ${cur}°C. Next check about ${fmtTime(pa.until)}.${nextTxt}`};
+  if (!eat) return {cls:'', text:`<b>${p.name}</b> at dial ${cur ?? p.dial}°C. Tap Ready to set when you want to eat, and the app will coach the oven.${nextTxt}`};
+  // Time left for this flexible stage once later stages and the rest are allowed for.
+  const tgt = p.meat, later = next ? simulate(ph, i + 1, tgt, a.k, 0, pa.air).total : 0;
+  const M = (eat - live.t) / 60000 - rest - later, [lo, hi] = p.range || c.oven;
+  const etaStage = etaWith(a, pa.air, tgt);
+  const solve = mins => { const e = Math.exp(-a.k * mins); return (tgt - e * m) / (1 - e); };
   if (M <= 3){
-    const d = Math.min(hi, dialFor(solve(20)));
-    return {cls:'bad', dial:d, text:`Behind for ${fmtTime(eat)}. Set the dial to <b>${d}°C</b> and push the meal back to about ${fmtTime(new Date(live.t + ((etaWith(a, d + offsetAt(d), t) || 30) + rest) * 60000))}.`};
+    return {cls:'bad', dial:hi, text:`Behind for ${fmtTime(eat)}. Set the dial to <b>${hi}°C</b> and expect to eat about ${fmtTime(new Date(live.t + (fc?.total ?? 30) * 60000 + rest * 60000))}.`};
   }
   const needAir = solve(M), need = Math.max(lo, Math.min(hi, dialFor(needAir)));
   const ref = cur ?? dialFor(a.oven);
-  if (eta !== Infinity && Math.abs(eta - M) <= 10 || Math.abs(need - ref) < 10)
-    return {cls:'ok', dial:ref, text:`On track for ${fmtTime(eat)}. Leave the dial${cur != null ? ' at ' + cur + '°C' : ''}.`};
+  if (etaStage !== Infinity && Math.abs(etaStage - M) <= 10 || Math.abs(need - ref) < 10)
+    return {cls:'ok', dial:ref, text:`On track for ${fmtTime(eat)}. Leave the dial${cur != null ? ' at ' + cur + '°C' : ''}.${nextTxt}`};
   if (need > ref){
-    const atMax = need >= hi && needAir > hi + offsetAt(hi) + 5;
-    if (atMax){ const e2 = etaWith(a, hi + offsetAt(hi), t); return {cls:'bad', dial:hi, text:`Running late for ${fmtTime(eat)}. Set the dial to <b>${hi}°C</b> (the most for this cut); ready about ${fmtTime(new Date(live.t + (e2 || 0) * 60000))}.`}; }
+    if (need >= hi && needAir > hi + offsetAt(hi) + 5) return {cls:'bad', dial:hi, text:`Running late for ${fmtTime(eat)}. Set the dial to <b>${hi}°C</b>, the most for this stage, and expect to eat about ${fmtTime(new Date(live.t + ((fc?.total ?? 0) + rest) * 60000))}.`};
     return {cls:'warn', dial:need, text:`Running late for ${fmtTime(eat)}. Set the dial to <b>${need}°C</b>${cur != null ? ' (now ' + cur + ')' : ''}.`};
   }
-  if (need <= lo) return {cls:'', dial:lo, text:`Well ahead of ${fmtTime(eat)}. <b>${lo}°C</b> is the lowest safe dial for this cut; rest it under foil if it finishes early.`};
+  if (need <= lo) return {cls:'', dial:lo, text:`Well ahead of ${fmtTime(eat)}. <b>${lo}°C</b> is the lowest dial for this stage; rest it under foil if it finishes early.`};
   return {cls:'', dial:need, text:`Ahead of ${fmtTime(eat)}. Turn the dial down to <b>${need}°C</b>${cur != null ? ' (now ' + cur + ')' : ''} for a gentler, juicier finish.`};
 }
 
 function render(){
   $('rawView').textContent = live.raw ? 'Last reading from the probe: ' + live.raw : '';
   if (!cook || page !== 'cook') return;
-  const t = cook.target, m = live.meat;
+  const t = cook.target, m = live.meat, ph = phasesOf(cook), p = ph[cook.phase || 0];
   $('vMeat').textContent = m == null ? '--' : m.toFixed(1) + '°';
-  $('vCut').textContent = cook.cutName;
+  $('vCut').textContent = cook.cutName + (ph.length > 1 ? ', ' + p.name.toLowerCase() : '');
   $('vOven').textContent = live.oven == null ? '--' : Math.round(live.oven) + '°';
-  const dn = dialNow(); $('vDial').textContent = dn ? 'Dial ' + dn.d + '°' : 'Set dial';
+  const dn = dialNow(); $('vDial').textContent = p.pan ? 'In the pan' : dn ? 'Dial ' + dn.d + '°' : 'Set dial';
   $('vTarget').textContent = t + '°';
   const eat = eatDate(); $('vEat').textContent = eat ? 'Eat ' + fmtTime(eat) : 'Set eat time';
   const s0 = cook.samples.find(x => x.m != null)?.m ?? 4, frac = m == null ? 0 : Math.max(0, Math.min(1, (m - s0) / Math.max(t - s0, 1)));
   $('arc').setAttribute('stroke-dasharray', `${(405 * frac).toFixed(1)} 540`);
   document.documentElement.style.setProperty('--glow', frac >= 1 ? 'rgba(111,211,154,.22)' : `rgba(255,138,61,${(.06 + .2 * frac).toFixed(3)})`);
 
-  const a = analyse(), pa = a ? projectedAir(a) : null, eta = a ? etaWith(a, pa.air, t) : null;
+  const a = analyse(), pa = a ? projectedAir(a) : {}, fc = a ? forecast(a) : null;
+  const eta = m == null ? null : m >= t && cook.phase >= ph.length - 1 ? 0 : fc ? fc.total : null;
   $('vReady').textContent = eta == null || eta === Infinity ? '--' : eta === 0 ? 'Now' : fmtTime(new Date(live.t + eta * 60000));
   if (m == null) line('lEta', '', 'Waiting for the probe.');
-  else if (!a) line('lEta', '', 'Measuring how fast it heats. Estimate in a few minutes.');
   else if (eta === 0) line('lEta', 'ok', `At target. Take it out${cutById(cook.cut).rest ? ' and rest ' + cutById(cook.cut).rest + ' min' : ''}.`);
-  else if (eta === Infinity) line('lEta', 'warn', `Not heating fast enough to reach ${t}°C.`);
+  else if (!a) line('lEta', '', 'Measuring how fast it heats. Estimate in a few minutes.');
+  else if (eta === Infinity || eta == null) line('lEta', 'warn', `Not heating fast enough to reach ${t}°C.`);
   else line('lEta', '', `About ${fmtMin(eta)} to go, rising ${a.slope.toFixed(1)}°C a minute.`);
 
-  let adv = m != null ? advise(a, pa || {}, eta) : null;
+  let adv = m != null ? advise(a, pa, fc) : null;
   const dm = dangerMin(cook);
   if ((!adv || adv.cls === 'ok') && dm > 60 && m < 60) adv = {cls: dm > settings.dangerHrs * 60 ? 'bad' : 'warn', text:`${fmtMin(dm)} so far between 5 and 60°C. Keep the oven hot enough to move it along.`};
   lastAdvice = adv || {};
   line('lAdv', adv?.cls, adv?.text);
-  const sf = safetyStatus(cook); line('lSafe', sf.ok ? 'ok' : '', sf.text);
-  checkAlarms(); drawChart(t, a, pa, eta, eat);
+  const sf = safetyStatus(cook); line('lSafe', sf.ok ? 'ok' : '', sf.ok || m >= 55 ? sf.text : null);
+  checkAlarms(); drawChart(t, a, pa, eta, eat, fc);
 }
 
-function drawChart(tgt, a, pa, eta, eat){
+function drawChart(tgt, a, pa, eta, eat, fc){
   const cv = $('chart'), dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   if (!W || !H) return;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
@@ -456,10 +555,9 @@ function drawChart(tgt, a, pa, eta, eat){
   const t0 = chartRange ? Math.max(src[0].t, now - span) : src[0].t;
   let tEnd = now;
   const proj = [];
-  if (a && pa && eta && eta !== Infinity && eta > 0 && a.k > 0){
-    const A = pa.air, m0 = live.meat, span = Math.min(eta * 1.08, 360);
-    for (let i = 0; i <= 40; i++){ const mins = span * i / 40; proj.push({t: now + mins * 60000, m: A - (A - m0) * Math.exp(-a.k * mins)}); }
-    tEnd = proj[proj.length-1].t;
+  if (fc && fc.total !== Infinity && eta > 0){
+    for (const q of fc.traj) if (q.t <= 360) proj.push({t: now + q.t * 60000, m: q.m});
+    if (proj.length) tEnd = proj[proj.length-1].t + 3 * 60000;
   }
   if (eat && +eat > tEnd && eat - now < 6 * 3600000) tEnd = +eat + 5 * 60000;
   const vals = src.flatMap(x => [x.m, x.o]).filter(v => v != null).concat(tgt);
@@ -469,7 +567,7 @@ function drawChart(tgt, a, pa, eta, eat){
   const step = ymax > 150 ? 50 : 25;
   for (let v = 0; v <= ymax; v += step){ g.strokeStyle = 'rgba(255,255,255,.06)'; g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(W - R, Y(v)); g.stroke(); g.fillStyle = '#56707f'; g.fillText(v + '°', W - R + 6, Y(v) + 4); }
   // eat marker
-  if (eat && eat <= tEnd){ const x = X(eat); g.strokeStyle = 'rgba(111,211,154,.5)'; g.setLineDash([2,3]); g.beginPath(); g.moveTo(x, T); g.lineTo(x, H - B); g.stroke(); g.setLineDash([]); g.fillStyle = '#6fd39a'; g.textAlign = 'right'; g.fillText('eat ' + fmtTime(eat), x - 4, T + 10); g.textAlign = 'left'; }
+  if (eat && eat <= tEnd){ const x = X(eat); g.strokeStyle = 'rgba(111,211,154,.5)'; g.setLineDash([2,3]); g.beginPath(); g.moveTo(x, T); g.lineTo(x, H - B); g.stroke(); g.setLineDash([]); g.fillStyle = '#6fd39a'; g.textAlign = 'right'; g.fillText('eat ' + fmtTime(eat), x - 4, T + 24); g.textAlign = 'left'; }
   // target
   g.setLineDash([4,4]); g.strokeStyle = 'rgba(255,196,107,.55)'; g.beginPath(); g.moveTo(L, Y(tgt)); g.lineTo(W - R, Y(tgt)); g.stroke(); g.setLineDash([]);
   // oven
@@ -523,7 +621,7 @@ function renderHistory(){
   if (!cooks.length){ h.innerHTML = '<div class="note" style="padding:12px 0">Finished cooks and your reviews show up here. The planner uses them to time the next one.</div>'; return; }
   const best = {}; for (const c of cooks) if (c.review?.overall && (!best[c.cut] || c.review.overall > best[c.cut].review.overall)) best[c.cut] = c;
   h.innerHTML = cooks.map((c, i) => { const r = c.review;
-    return `<div class="hist"><div class="m"><b>${esc(c.cutName)}</b>${c.weight ? ', ' + c.weight + ' g' : ''}${best[c.cut] === c ? ' <span style="color:var(--ember)">best so far</span>' : ''}
+    return `<div class="hist"><div class="m"><b>${esc(c.cutName)}</b>${c.weight ? ', ' + c.weight + ' g' : ''}${best[c.cut] === c ? ' <span style="color:var(--ember)">best so far</span>' : ''}<small>${METHODS[c.method || 'classic']?.n || ''}</small>
       <small>${new Date(c.start).toLocaleDateString('en-AU', {day:'numeric', month:'short'})}, ${fmtMin(c.summary?.minutes ?? 0)}, dial ${c.dial ?? '?'}°, out at ${c.pulledAt ?? '?'}°C</small>
       <small>${r ? `${r.overall ?? '-'}/5${r.doneness ? ', ' + (r.doneness === 'right' ? 'just right' : r.doneness) : ''}${r.notes ? '. ' + esc(r.notes) : ''}` : 'Not reviewed yet'}</small></div>
       <button class="ghost" onclick="openReview(cooks[${i}])">${r ? 'Edit' : 'Review'}</button></div>`; }).join('');
@@ -566,7 +664,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   sel.value = draft.cut; $('inWeight').value = draft.weight ?? ''; $('inEat').value = draft.eatAt ?? '';
   document.querySelectorAll('#segWhen button').forEach(b => {
     b.classList.toggle('on', +b.dataset.h === draft.whenH);
-    b.onclick = () => { draft.whenH = +b.dataset.h; draft.choice = 'main'; document.querySelectorAll('#segWhen button').forEach(x => x.classList.toggle('on', x === b));
+    b.onclick = () => { draft.whenH = +b.dataset.h; document.querySelectorAll('#segWhen button').forEach(x => x.classList.toggle('on', x === b));
       $('inEat').classList.toggle('hide', draft.whenH !== 0); if (draft.whenH === 0 && !$('inEat').value) $('inEat').value = hhmm(new Date(Date.now() + 3 * 3600000)); plan(); };
   });
   $('inEat').classList.toggle('hide', draft.whenH !== 0);

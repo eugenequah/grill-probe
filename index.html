@@ -50,7 +50,7 @@ main{flex:1;display:flex;flex-direction:column;padding:4px 16px 8px;overflow:hid
 .seg button{flex:1;background:transparent;border:0;padding:8px 4px;min-height:40px;font-size:15px;border-radius:11px;color:var(--mut)}
 .seg button.on{background:rgba(255,255,255,.1);color:var(--ink)}
 .place{font-size:13px;color:var(--mut);line-height:1.35}
-.plan{padding:16px;display:flex;flex-direction:column;gap:12px;flex:1;justify-content:center}
+.plan{padding:14px 16px;display:flex;flex-direction:column;gap:10px;flex:1;justify-content:center;overflow:hidden}
 .oven{display:flex;flex-direction:column;gap:2px}
 .oven b{font:700 56px/1 var(--disp);background:linear-gradient(90deg,var(--ember),var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent;width:max-content}
 .oven span{color:var(--mut);font-size:15px}
@@ -60,7 +60,16 @@ main{flex:1;display:flex;flex-direction:column;padding:4px 16px 8px;overflow:hid
 .tl small{display:block;color:var(--mut);font-size:12px}
 .tl b{font:600 17px var(--disp)}
 .why{font-size:14px;color:var(--mut)}
-.alt{font-size:14px;text-align:left;min-height:0;padding:9px 12px;font-weight:500}
+.goal b{display:block;font:600 22px/1.1 var(--disp);background:linear-gradient(90deg,var(--ember),var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent;width:max-content}
+.goal span{font-size:14px;color:var(--mut)}
+.steps{display:flex;flex-direction:column;position:relative}
+.steps div{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;align-items:baseline;padding:3px 0;position:relative}
+.steps time{font:600 15px var(--disp);color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+.steps span{font-size:15px;padding-left:14px;position:relative}
+.steps span::before{content:'';position:absolute;left:0;top:7px;width:7px;height:7px;border-radius:50%;background:var(--ember);box-shadow:0 0 8px var(--ember)}
+.steps div:last-child span::before{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.steps small{color:var(--mut);font-size:13px;margin-left:6px}
+#segMethod button{font-size:13px}
 
 .dial{position:relative;display:grid;place-items:center;flex:0 0 auto;margin-top:2px}
 .dial svg{width:min(58vw,27dvh);height:auto;display:block;overflow:visible}
@@ -109,7 +118,7 @@ nav button.on{color:var(--ink)}
 </style>
 </head>
 <body>
-<div id="alarm" class="hide"><p id="alarmText"></p><button class="cta" style="max-width:280px" onclick="ackAlarm()">OK</button></div>
+<div id="alarm" class="hide"><p id="alarmText"></p><button class="cta" id="alarmOk" style="max-width:300px" onclick="ackAlarm()">OK</button></div>
 <div id="sheet" class="sheet hide" onclick="if(event.target===this)closeSheet()">
   <div class="sheet-in"><div class="q" id="shTitle" style="margin:0"></div><div id="shBody"></div>
   <div class="row"><button class="ghost" onclick="closeSheet()">Cancel</button><button class="cta" id="shOk">Set</button></div></div>
@@ -129,7 +138,7 @@ nav button.on{color:var(--ink)}
         <div><input id="inWeight" type="number" inputmode="numeric" placeholder="Weight g" aria-label="Weight in grams" oninput="plan()"></div>
       </div>
       <div class="seg glass" id="segDone" style="margin-top:8px"></div>
-      <div class="place" id="place" style="margin-top:6px"></div>
+      <div class="seg glass" id="segMethod" style="margin-top:8px"></div>
     </div>
     <div>
       <div class="q">When do you want to eat?</div>
@@ -162,7 +171,7 @@ nav button.on{color:var(--ink)}
       <div class="line" id="lEta"><i></i><span></span></div>
       <div class="line" id="lSafe"><i></i><span></span></div>
     </div>
-    <div class="chart"><canvas id="chart"></canvas><div class="seg glass" id="rng"><button data-r="30" onclick="setRange(30)">30 min</button><button data-r="120" onclick="setRange(120)">2 hr</button><button data-r="0" onclick="setRange(0)">All</button></div></div>
+    <div class="chart"><canvas id="chart"></canvas><div class="seg glass" id="rng"><button data-r="30" onclick="setRange(30)">30m</button><button data-r="120" onclick="setRange(120)">2h</button><button data-r="0" onclick="setRange(0)">All</button></div></div>
     <button class="cta" onclick="stopCook()">Finish cook</button>
   </section>
 
@@ -204,6 +213,6 @@ nav button.on{color:var(--ink)}
   <button data-p="history" onclick="go('history')">History</button>
   <button data-p="settings" onclick="go('settings')">Settings</button>
 </nav>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
