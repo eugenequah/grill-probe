@@ -147,10 +147,10 @@ const BLAST = 230;   // the probe's oven sensor reads to about 275°C, so blasts
 const METHODS = {
   blast: {n:'Blast then roast', goal:'Crisp skin and less time in the danger zone.', build:(c, t, d) => [
     {name:'Blast', dial:BLAST, min:c.whole ? 20 : 12, tip:'Preheat fully. Pat the skin dry, oil and salt it. Keep the door shut.'},
-    {name:'Roast', dial:d ?? 170, meat:t, flex:1, range:[150, 200], tip:'Turn the dial down. Leave the door shut.'}]},
+    {name:'Roast', dial:d ?? 170, meat:t, flex:1, range:[150, 200], tip:'Leave the door shut.'}]},
   lowcrisp: {n:'Low and slow, crisp finish', goal:'The juiciest meat, with crisp skin at the end.', build:(c, t, d) => [
     {name:'Low roast', dial:d ?? 130, meat:t - 10, flex:1, range:[110, 160], tip:'Gentle heat keeps it juicy. Skin crisps at the end.'},
-    {name:'Crisp', dial:220, meat:t, tip:'Turn the dial up to crisp the skin. Watch it closely.'}]},
+    {name:'Crisp', dial:220, meat:t, tip:'Watch the skin closely.'}]},
   reverse: {n:'Reverse sear', goal:'Evenly pink inside with a seared crust.', build:(c, t, d) => [
     {name:'Low oven', dial:d ?? 110, meat:t - (c.pan ? 7 : 6), flex:1, range:[100, 140], tip:c.pan ? 'Low and even. Get a heavy pan heating near the end.' : 'Low and even, for edge-to-edge colour.'},
     c.pan ? {name:'Sear', pan:1, min:4, endMeat:t - 1, tip:'Take it out and sear in a smoking-hot pan, 1 to 2 minutes a side. Then rest.'}
@@ -159,7 +159,7 @@ const METHODS = {
     {name:'Slow roast', dial:d ?? 150, meat:t, flex:1, range:[120, 170], tip:'Cover loosely if it browns too fast.'}]},
   crackling: {n:'Crackling', goal:'Puffed crackling, moist meat.', build:(c, t, d) => [
     {name:'Blast', dial:BLAST, min:25, tip:'Score and dry the rind, then salt it well. Keep the door shut.'},
-    {name:'Roast', dial:d ?? 170, meat:t, flex:1, range:[150, 200], tip:'Turn the dial down. Leave the door shut.'}]},
+    {name:'Roast', dial:d ?? 170, meat:t, flex:1, range:[150, 200], tip:'Leave the door shut.'}]},
   classic: {n:'Classic roast', goal:'One setting, simple and even.', build:(c, t, d) => [
     {name:'Roast', dial:d ?? c.oven[1], meat:t, flex:1, range:[c.oven[0], c.oven[2]], tip:'Leave the door shut. The app watches the time.'}]},
 };
