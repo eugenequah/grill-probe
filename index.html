@@ -110,7 +110,20 @@ nav button.on{color:var(--ink)}
 .step{display:flex;align-items:center;gap:12px}
 .step button{width:64px;height:64px;font:600 30px var(--disp);border-radius:18px}
 .step output{flex:1;text-align:center;font:700 64px/1 var(--disp);font-variant-numeric:tabular-nums}
-#shBody{display:flex;flex-direction:column;gap:12px}
+#shBody{display:flex;flex-direction:column;gap:12px;max-height:62dvh;overflow-y:auto}
+.chips button.on{background:var(--ember);color:#1d1006;border-color:transparent}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kpis div{padding:10px;border-radius:16px;display:flex;flex-direction:column}
+.kpis small,.kpis em{font-size:12px;color:var(--mut);font-style:normal}
+.kpis b{font:600 26px/1.15 var(--disp)}
+.card{padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.card h3,.fac h3{font:600 17px var(--disp);margin:0}
+.ichart{position:relative;height:200px}.ichart canvas{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--mut)}.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
+.fac{display:flex;flex-direction:column;gap:5px;margin-bottom:8px}
+.fb{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 62px;gap:8px;align-items:center;font-size:14px}
+.fb i{height:8px;border-radius:4px;background:rgba(255,255,255,.06);overflow:hidden}.fb i b{display:block;height:100%;border-radius:4px}
+.fb em{font-style:normal;font-weight:600;text-align:right}.fb em small{color:var(--mut);font-weight:400;font-size:11px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips button{min-height:36px;padding:6px 12px;font-weight:500;font-size:14px;border-radius:999px}
 #alarm{position:fixed;inset:0;background:rgba(8,18,26,.95);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:24px;text-align:center;z-index:9}
@@ -148,7 +161,7 @@ nav button.on{color:var(--ink)}
       <input id="inEat" type="time" class="hide" style="margin-top:8px" aria-label="Eat at" onchange="plan()">
     </div>
     <div class="plan glass" id="planBox"></div>
-    <button class="cta" id="btnStart" onclick="startCook()">Start cook</button>
+    <button class="cta" id="btnStart" onclick="beginCook()">Start cook</button>
   </section>
 
   <section class="panel hide" id="p-live">
@@ -177,6 +190,7 @@ nav button.on{color:var(--ink)}
 
   <section class="panel hide scroll" id="p-review">
     <div class="note" id="revSummary"></div>
+    <button class="ghost" style="text-align:left;font-weight:500" onclick="editPrep()"><span class="note">Product and prep: </span><span id="revPrep"></span></button>
     <div><label>Doneness</label><div class="stars" data-k="doneness"><button data-v="under">Under</button><button data-v="right">Just right</button><button data-v="over">Over</button></div></div>
     <div><label>Juiciness</label><div class="stars" data-k="juicy"></div></div>
     <div><label>Skin or crust</label><div class="stars" data-k="crust"></div></div>
@@ -190,6 +204,11 @@ nav button.on{color:var(--ink)}
     <div class="scroll" style="flex:1" id="histList"></div>
     <div class="row"><button class="ghost" onclick="exportData()">Export</button><button class="ghost" onclick="$('fileImport').click()">Import</button></div>
     <input type="file" id="fileImport" accept=".json" class="hide" onchange="importData(this)">
+  </section>
+
+  <section class="panel hide scroll" id="p-insights">
+    <div class="seg glass" id="insGroup"></div>
+    <div id="insBody" style="display:flex;flex-direction:column;gap:10px;padding-bottom:12px"></div>
   </section>
 
   <section class="panel hide scroll" id="p-settings">
@@ -211,8 +230,9 @@ nav button.on{color:var(--ink)}
 <nav>
   <button class="on" data-p="cook" onclick="go('cook')">Cook</button>
   <button data-p="history" onclick="go('history')">History</button>
+  <button data-p="insights" onclick="go('insights')">Insights</button>
   <button data-p="settings" onclick="go('settings')">Settings</button>
 </nav>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

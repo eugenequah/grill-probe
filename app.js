@@ -338,8 +338,8 @@ function ovenModelText(){
 }
 
 // ---------- Sheets ----------
-function openSheet(title, html, onOk){
-  $('shTitle').textContent = title; $('shBody').innerHTML = html; $('sheet').classList.remove('hide');
+function openSheet(title, html, onOk, okLabel){
+  $('shTitle').textContent = title; $('shBody').innerHTML = html; $('sheet').classList.remove('hide'); $('shOk').textContent = okLabel || 'Set';
   $('shOk').onclick = () => { onOk(); closeSheet(); if (cook) LS.set('gp_current', cook); render(); };
 }
 function closeSheet(){ $('sheet').classList.add('hide'); }
@@ -605,6 +605,7 @@ function openReview(c){
   const r = c.review || {};
   for (const k of ['doneness','juicy','crust','overall']) if (r[k] != null) document.querySelector(`#p-review .stars[data-k=${k}] [data-v="${r[k]}"]`)?.classList.add('on');
   $('revRest').value = r.rest ?? cutById(c.cut).rest; $('revNotes').value = r.notes ?? '';
+  $('revPrep').textContent = prepSummary(c.prep) || 'Add product and prep details';
   go('review');
 }
 function saveReview(){
@@ -615,13 +616,50 @@ function saveReview(){
   LS.set('gp_cooks', cooks); go('history');
 }
 
+// ---------- Prep details: what we bought and how we prepared it ----------
+const BRANDS = ['Woolworths', 'Coles', 'Aldi', 'Butcher', 'Costco'];
+const BRINES = ['None', 'Dry brine, few hours', 'Dry brine, overnight', 'Wet brine', 'Marinated'];
+function recentVals(k, cutId){
+  const seen = [], src = cooks.filter(c => !cutId || cutById(c.cut).g === cutById(cutId).g);
+  for (const c of src){ const v = c.prep?.[k]; if (v && !seen.includes(v)) seen.push(v); if (seen.length >= 5) break; }
+  return seen;
+}
+function prepSummary(p){ if (!p) return ''; return [p.brand, p.product, p.brine && p.brine !== 'None' ? p.brine.toLowerCase() : '', p.dried ? 'skin dried' : '', p.season].filter(Boolean).join(', '); }
+function prepForm(p, cutId){
+  p = p || {};
+  const seg = (k, opts) => `<div class="chips" data-k="${k}">${opts.map(o => `<button class="${p[k] === o ? 'on' : ''}" onclick="pickChip(this)">${esc(o)}</button>`).join('')}</div>`;
+  const brands = [...new Set([...BRANDS, ...recentVals('brand', cutId)])];
+  const prods = recentVals('product', cutId), seas = recentVals('season', cutId);
+  const dl = (id, vals) => `<datalist id="${id}">${vals.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`;
+  return `<div class="note">Recorded with the cook so Insights can show what works.</div>
+    <div><label>Bought from</label>${seg('brand', brands)}</div>
+    <div><label>Product</label><input id="pfProduct" list="dlProd" placeholder="e.g. free range whole chicken" value="${esc(p.product || '')}">${dl('dlProd', prods)}</div>
+    <div><label>Prep</label>${seg('brine', BRINES)}</div>
+    <div><label>Seasoning or marinade</label><input id="pfSeason" list="dlSeas" placeholder="e.g. peri peri" value="${esc(p.season || '')}">${dl('dlSeas', seas)}</div>
+    <div class="chips" data-k="dried"><button class="${p.dried ? 'on' : ''}" onclick="this.classList.toggle('on')">Skin patted dry</button></div>`;
+}
+function pickChip(b){ const g = b.parentElement; const was = b.classList.contains('on'); [...g.children].forEach(x => x.classList.remove('on')); if (!was) b.classList.add('on'); }
+function readPrep(){
+  const v = k => document.querySelector(`#shBody .chips[data-k=${k}] .on`)?.textContent || null;
+  return {brand: v('brand'), product: $('pfProduct').value.trim() || null, brine: v('brine'), season: $('pfSeason').value.trim() || null, dried: !!v('dried')};
+}
+function beginCook(){
+  const last = cooks.find(c => c.cut === draft.cut && c.prep);
+  openSheet('What are we cooking with?', prepForm(last?.prep, draft.cut) + `<button class="ghost" onclick="closeSheet();startCook()">Skip details</button>`,
+    () => { startCook(); cook.prep = readPrep(); LS.set('gp_current', cook); }, 'Start cook');
+}
+function editPrep(){
+  const c = reviewCook; if (!c) return;
+  openSheet('What did we cook with?', prepForm(c.prep, c.cut), () => { c.prep = readPrep(); $('revPrep').textContent = prepSummary(c.prep) || 'Add product and prep details'; });
+}
+
 // ---------- History ----------
 function renderHistory(){
   const h = $('histList');
   if (!cooks.length){ h.innerHTML = '<div class="note" style="padding:12px 0">Finished cooks and your reviews show up here. The planner uses them to time the next one.</div>'; return; }
   const best = {}; for (const c of cooks) if (c.review?.overall && (!best[c.cut] || c.review.overall > best[c.cut].review.overall)) best[c.cut] = c;
   h.innerHTML = cooks.map((c, i) => { const r = c.review;
-    return `<div class="hist"><div class="m"><b>${esc(c.cutName)}</b>${c.weight ? ', ' + c.weight + ' g' : ''}${best[c.cut] === c ? ' <span style="color:var(--ember)">best so far</span>' : ''}<small>${METHODS[c.method || 'classic']?.n || ''}</small>
+    return `<div class="hist"><div class="m"><b>${esc(c.cutName)}</b>${c.weight ? ', ' + c.weight + ' g' : ''}${best[c.cut] === c ? ' <span style="color:var(--ember)">best so far</span>' : ''}<small>${METHODS[c.method || 'classic']?.n || ''}${c.prep ? ', ' + esc(prepSummary(c.prep)) : ''}</small>
       <small>${new Date(c.start).toLocaleDateString('en-AU', {day:'numeric', month:'short'})}, ${fmtMin(c.summary?.minutes ?? 0)}, dial ${c.dial ?? '?'}°, out at ${c.pulledAt ?? '?'}°C</small>
       <small>${r ? `${r.overall ?? '-'}/5${r.doneness ? ', ' + (r.doneness === 'right' ? 'just right' : r.doneness) : ''}${r.notes ? '. ' + esc(r.notes) : ''}` : 'Not reviewed yet'}</small></div>
       <button class="ghost" onclick="openReview(cooks[${i}])">${r ? 'Edit' : 'Review'}</button></div>`; }).join('');
@@ -630,13 +668,114 @@ function exportData(){ const a = document.createElement('a'); a.href = URL.creat
 function importData(inp){ const f = inp.files[0]; if (!f) return; f.text().then(t => { const ids = new Set(cooks.map(c => c.id)); let n = 0;
   for (const c of (JSON.parse(t).cooks || [])) if (!ids.has(c.id)){ cooks.push(c); n++; } cooks.sort((a,b) => b.start - a.start); LS.set('gp_cooks', cooks); renderHistory(); showAlarm(`Imported ${n} cooks.`, false); }).catch(() => showAlarm('That file could not be read.', false)); }
 
+// ---------- Insights: monitor, measure, evaluate, improve ----------
+let insGroup = 'All', insX = 'avgOven', insY = 'overall';
+const NUMS = {avgOven:'Oven air (avg °C)', minutes:'Cook time (min)', pulledAt:'Out at (°C)', danger:'Minutes at 5 to 60°C', weight:'Weight (g)', rest:'Rest (min)'};
+const SCORES = {overall:'Overall', juicy:'Juiciness', crust:'Skin or crust'};
+const METHOD_COL = {blast:'#ff8a3d', lowcrisp:'#ffc46b', reverse:'#e8735a', slow:'#b48cff', crackling:'#ff6b9a', classic:'#8fc3e6'};
+function rows(){
+  return cooks.filter(c => c.summary && (insGroup === 'All' || cutById(c.cut).g === insGroup)).map(c => ({
+    c, t:c.start, cut:c.cutName, group:cutById(c.cut).g, method:c.method || 'classic', weight:c.weight || null,
+    avgOven:c.summary.avgOven, minutes:c.summary.minutes, pulledAt:c.pulledAt, danger:Math.round(dangerMin(c)), rest:c.review?.rest ?? null,
+    plan:c.planMins, brand:c.prep?.brand || null, product:c.prep?.product || null, brine:c.prep?.brine || null, season:c.prep?.season || null, dried:c.prep ? (c.prep.dried ? 'Skin dried' : 'Not dried') : null,
+    overall:c.review?.overall ?? null, juicy:c.review?.juicy ?? null, crust:c.review?.crust ?? null, doneness:c.review?.doneness ?? null, notes:c.review?.notes || ''}));
+}
+function pearson(xs, ys){ const n = xs.length, mx = avg(xs), my = avg(ys); let a = 0, b = 0, d = 0; for (let i = 0; i < n; i++){ a += (xs[i]-mx)*(ys[i]-my); b += (xs[i]-mx)**2; d += (ys[i]-my)**2; } return b && d ? a / Math.sqrt(b * d) : 0; }
+function findings(R){
+  const out = [], rv = R.filter(r => r.overall != null);
+  if (rv.length < 3) return out;
+  const FACT = {method:'Method', brand:'Bought from', brine:'Prep', season:'Seasoning', product:'Product', dried:'Skin'};
+  for (const [f, lab] of Object.entries(FACT)){
+    const g = {}; for (const r of rv) if (r[f]) (g[r[f]] = g[r[f]] || []).push(r.overall);
+    const lv = Object.entries(g).filter(([, v]) => v.length >= 2); if (lv.length < 2) continue;
+    lv.sort((a, b) => avg(b[1]) - avg(a[1])); const [bk, bv] = lv[0], [wk, wv] = lv[lv.length-1], diff = avg(bv) - avg(wv);
+    if (diff >= .5) out.push({w: diff, text:`<b>${esc(f === 'method' ? METHODS[bk].n : bk)}</b> scores ${avg(bv).toFixed(1)} overall vs ${avg(wv).toFixed(1)} for ${esc(f === 'method' ? METHODS[wk].n : wk)} (${bv.length} vs ${wv.length} cooks).`, n: bv.length + wv.length});
+  }
+  for (const [x, xl] of Object.entries(NUMS)) for (const [y, yl] of Object.entries(SCORES)){
+    const p = R.filter(r => r[x] != null && r[y] != null); if (p.length < 5) continue;
+    const r = pearson(p.map(q => q[x]), p.map(q => q[y]));
+    if (Math.abs(r) >= .5) out.push({w: Math.abs(r) * 1.2, text:`${r > 0 ? 'Higher' : 'Lower'} ${xl.replace(/ \(.*\)/, '').toLowerCase()} goes with better ${yl.toLowerCase()} (r = ${r.toFixed(2)}, ${p.length} cooks).`, n: p.length});
+  }
+  const pl = R.filter(r => r.plan && r.minutes); if (pl.length >= 3){
+    const err = pl.map(r => Math.abs(r.minutes - r.plan)), half = Math.floor(pl.length / 2);
+    out.push({w:.4, text:`Plans are landing within a median ${Math.round(median(err))} minutes of the actual cook time${pl.length >= 6 ? `, ${median(err.slice(0, half)) < median(err.slice(half)) ? 'improving' : 'not yet improving'} over time` : ''}.`, n: pl.length});
+  }
+  return out.sort((a, b) => b.w - a.w).slice(0, 5);
+}
+function renderInsights(){
+  const all = rows(), groups = ['All', ...new Set(cooks.filter(c => c.summary).map(c => cutById(c.cut).g))];
+  $('insGroup').innerHTML = groups.map(g => `<button class="${g === insGroup ? 'on' : ''}" onclick="insGroup='${g}';renderInsights()">${g}</button>`).join('');
+  const R = all, rv = R.filter(r => r.overall != null);
+  if (!R.length){ $('insBody').innerHTML = '<div class="note">Finish and review a few cooks, and this page shows what works: by method, product, prep and oven settings.</div>'; return; }
+  const first = rv.slice().sort((a, b) => a.t - b.t), f3 = first.slice(0, 3), l3 = first.slice(-3);
+  const pl = R.filter(r => r.plan && r.minutes);
+  const k = [
+    ['Cooks', R.length, `${rv.length} reviewed`],
+    ['Avg score', rv.length ? avg(rv.map(r => r.overall)).toFixed(1) : '-', rv.length >= 6 ? `last 3: ${avg(l3.map(r => r.overall)).toFixed(1)} vs first 3: ${avg(f3.map(r => r.overall)).toFixed(1)}` : 'out of 5'],
+    ['Plan accuracy', pl.length ? '±' + Math.round(median(pl.map(r => Math.abs(r.minutes - r.plan)))) + 'm' : '-', 'median miss']];
+  const F = findings(R);
+  const facts = ['method', 'brand', 'brine', 'season'].map(f => {
+    const g = {}; for (const r of rv) if (r[f]) (g[r[f]] = g[r[f]] || []).push(r.overall);
+    const e = Object.entries(g).sort((a, b) => avg(b[1]) - avg(a[1])); if (!e.length) return '';
+    return `<div class="fac"><h3>${{method:'By method', brand:'By where we bought it', brine:'By prep', season:'By seasoning'}[f]}</h3>${e.map(([k, v]) =>
+      `<div class="fb"><span>${esc(f === 'method' ? METHODS[k].n : k)}</span><i><b style="width:${avg(v) / 5 * 100}%;background:${f === 'method' ? METHOD_COL[k] : 'var(--ember)'}"></b></i><em>${avg(v).toFixed(1)}<small> n=${v.length}</small></em></div>`).join('')}</div>`;
+  }).join('');
+  $('insBody').innerHTML = `
+    <div class="kpis">${k.map(([a, b, c]) => `<div class="glass"><small>${a}</small><b>${b}</b><em>${c}</em></div>`).join('')}</div>
+    <div class="glass card"><h3>What's working</h3>${F.length ? F.map(f => `<div class="line ok"><i></i><span>${f.text}${f.n < 8 ? ' <small class="note">Early signal.</small>' : ''}</span></div>`).join('') + '<div class="note">Patterns, not proof: factors overlap (for example, most dry-brined cooks may also be blasted). Change one thing at a time to confirm.</div>' : '<div class="note">Review at least 3 cooks to see patterns. Differences need 2 or more cooks on each side.</div>'}</div>
+    <div class="glass card"><h3>What drives the result</h3>
+      <div class="row"><select onchange="insX=this.value;renderInsights()">${Object.entries(NUMS).map(([k, v]) => `<option value="${k}" ${k === insX ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      <select onchange="insY=this.value;renderInsights()">${Object.entries(SCORES).map(([k, v]) => `<option value="${k}" ${k === insY ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+      <div class="ichart"><canvas id="bubble"></canvas></div>
+      <div class="legend">${[...new Set(R.map(r => r.method))].map(m => `<span><i style="background:${METHOD_COL[m]}"></i>${METHODS[m].n}</span>`).join('')}<span class="note">bubble size = weight</span></div></div>
+    <div class="glass card"><h3>Score over time</h3><div class="ichart" style="height:150px"><canvas id="trend"></canvas></div></div>
+    <div class="glass card">${facts || '<div class="note">Add product and prep details when you start a cook to compare them here.</div>'}</div>
+    <button class="ghost" onclick="exportCSV()">Export data for deeper analysis (CSV)</button>`;
+  requestAnimationFrame(() => { drawBubble(R); drawTrend(rv); });
+}
+function setupCanvas(id){ const cv = $(id), dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.font = '11px Barlow, system-ui'; return {g, W, H}; }
+function drawBubble(R){
+  const {g, W, H} = setupCanvas('bubble'), P = R.filter(r => r[insX] != null && r[insY] != null);
+  if (P.length < 2){ g.fillStyle = '#7f97a8'; g.fillText('Needs at least 2 reviewed cooks with this measure.', 8, 20); return; }
+  const xs = P.map(r => r[insX]), x0 = Math.min(...xs), x1 = Math.max(...xs), pad = (x1 - x0) * .1 || 5;
+  const L = 28, B = 22, T = 10, Rr = 10, X = v => L + (v - x0 + pad) / (x1 - x0 + 2 * pad) * (W - L - Rr), Y = v => T + (5.5 - v) / 5 * (H - T - B);
+  g.strokeStyle = 'rgba(255,255,255,.06)'; g.fillStyle = '#56707f';
+  for (let v = 1; v <= 5; v++){ g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(W - Rr, Y(v)); g.stroke(); g.fillText(v, 8, Y(v) + 4); }
+  g.textAlign = 'center'; for (let i = 0; i <= 4; i++){ const v = x0 - pad + (x1 - x0 + 2 * pad) * i / 4; g.fillText(Math.round(v), X(v), H - 6); } g.textAlign = 'left';
+  const ws = P.map(r => r.weight || 0), wmax = Math.max(...ws, 1);
+  for (const r of P){ const rad = 5 + 11 * Math.sqrt((r.weight || wmax * .3) / wmax), col = METHOD_COL[r.method];
+    g.globalAlpha = .55; g.fillStyle = col; g.beginPath(); g.arc(X(r[insX]), Y(r[insY]), rad, 0, 7); g.fill(); g.globalAlpha = 1; g.strokeStyle = col; g.stroke(); }
+  if (P.length >= 4){ const r = pearson(xs, P.map(q => q[insY])); g.fillStyle = '#ffc46b'; g.textAlign = 'right'; g.fillText(`r = ${r.toFixed(2)}`, W - Rr, T + 8); g.textAlign = 'left'; }
+}
+function drawTrend(rv){
+  const {g, W, H} = setupCanvas('trend'), P = rv.slice().sort((a, b) => a.t - b.t);
+  if (P.length < 2){ g.fillStyle = '#7f97a8'; g.fillText('Needs at least 2 reviewed cooks.', 8, 20); return; }
+  const L = 20, B = 18, T = 8, Rr = 8, X = i => L + i / (P.length - 1) * (W - L - Rr), Y = v => T + (5.5 - v) / 5 * (H - T - B);
+  g.strokeStyle = 'rgba(255,255,255,.06)'; g.fillStyle = '#56707f';
+  for (let v = 1; v <= 5; v += 2){ g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(W - Rr, Y(v)); g.stroke(); g.fillText(v, 4, Y(v) + 4); }
+  // rolling average of 3
+  g.strokeStyle = '#ffc46b'; g.lineWidth = 2; g.beginPath();
+  P.forEach((r, i) => { const w = P.slice(Math.max(0, i - 2), i + 1).map(q => q.overall), v = avg(w); i ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v)); }); g.stroke();
+  for (let i = 0; i < P.length; i++){ g.fillStyle = METHOD_COL[P[i].method]; g.beginPath(); g.arc(X(i), Y(P[i].overall), 3.5, 0, 7); g.fill(); }
+  g.fillStyle = '#56707f'; g.fillText(new Date(P[0].t).toLocaleDateString('en-AU', {day:'numeric', month:'short'}), L, H - 3);
+  g.textAlign = 'right'; g.fillText(new Date(P[P.length-1].t).toLocaleDateString('en-AU', {day:'numeric', month:'short'}), W - Rr, H - 3); g.textAlign = 'left';
+  g.fillStyle = '#ffc46b'; g.fillText('3-cook average', L + 4, T + 8);
+}
+function exportCSV(){
+  const R = rows(), cols = ['date','cut','method','weight','brand','product','brine','season','dried','avgOven','minutes','plan','pulledAt','danger','rest','doneness','juicy','crust','overall','notes'];
+  const q = v => v == null ? '' : /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
+  const csv = [cols.join(','), ...R.map(r => cols.map(k => q(k === 'date' ? new Date(r.t).toISOString().slice(0, 16).replace('T', ' ') : k === 'method' ? METHODS[r.method].n : r[k])).join(','))].join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'})); a.download = 'probe-cooks.csv'; a.click();
+}
+
 // ---------- Navigation / settings ----------
 function go(p){
   page = p;
   const panel = p === 'cook' ? (cook ? 'live' : 'plan') : p;
-  for (const id of ['plan','live','review','history','settings']) $('p-' + id).classList.toggle('hide', id !== panel);
+  for (const id of ['plan','live','review','history','insights','settings']) $('p-' + id).classList.toggle('hide', id !== panel);
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.p === (p === 'review' ? 'history' : p)));
-  $('title').textContent = {plan:'Plan the cook', live:'Cooking', review:'How did it go?', history:'History', settings:'Settings'}[panel];
+  $('title').textContent = {plan:'Plan the cook', live:'Cooking', review:'How did it go?', history:'History', insights:'Insights', settings:'Settings'}[panel];
+  if (panel === 'insights') renderInsights();
   if (panel === 'history') renderHistory();
   if (panel === 'settings') $('ovenModel').textContent = ovenModelText();
   if (panel === 'plan') plan();
