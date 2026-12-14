@@ -91,7 +91,7 @@ function onReading(meat, oven, raw, at){
   const last = liveBuf[liveBuf.length - 1];
   if (!last || now - last.t >= 5000){
     liveBuf.push({t:now, m:meat, o:oven}); if (liveBuf.length > 400) liveBuf.shift();
-    if (cook){ cook.samples.push({t:now, m:r1(meat), o:r1(oven)}); if (cook.samples.length % 6 === 0) LS.set('gp_current', cook); }
+    if (cook){ cook.samples.push({t:now, m:r1(meat), o:r1(oven)}); if (splitStale()) return render(); if (cook.samples.length % 6 === 0) LS.set('gp_current', cook); }
   }
   render();
 }
@@ -204,6 +204,22 @@ function startCook(){
   cook = {id:'c' + Date.now(), start: live.t || Date.now(), cut:c.id, cutName:c.n, target:draft.target ?? c.t, weight:draft.weight,
     dial: m?.dial ?? null, eatAt: curPlan?.eat ? hhmm(curPlan.eat) : null, planMins: m ? Math.round(m.mins) : null, safety: !!c.s, samples: [], dialLog: m?.dial != null ? [{t: live.t || Date.now(), d: m.dial}] : []};
   fired = {}; LS.set('gp_current', cook); keepAwake(); askNotify(true); go('cook');
+}
+// A cook left open, then reused days later: save the old part to History and keep the new part live.
+const STALE = 3 * 3600000;
+function splitStale(){
+  if (!cook || cook.samples.length < 2) return false;
+  const s = cook.samples; let i = -1;
+  for (let j = s.length - 1; j > 0; j--) if (s[j].t - s[j-1].t > STALE){ i = j; break; }
+  if (i < 0) return false;
+  const old = Object.assign({}, cook, {id: cook.id + 'a', samples: s.slice(0, i), end: s[i-1].t, pulledAt: s[i-1].m,
+    dialLog: (cook.dialLog || []).filter(e => e.t < s[i].t)});
+  old.summary = summarise(old); cooks.unshift(old); LS.set('gp_cooks', cooks);
+  cook.samples = s.slice(i); cook.start = s[i].t; cook.id = 'c' + s[i].t;
+  cook.dialLog = (cook.dialLog || []).filter(e => e.t >= cook.start); cook.dial = null; cook.eatAt = null; fired = {};
+  LS.set('gp_current', cook); liveBuf = cook.samples.slice(-400);
+  showAlarm(`Your cook from ${new Date(old.start).toLocaleDateString('en-AU', {weekday:'short', day:'numeric', month:'short'})} is saved in History for review. This screen now shows today's cook.`, false);
+  return true;
 }
 function stopCook(){
   if (!cook) return;
@@ -331,11 +347,14 @@ function checkAlarms(){
   if (!fired.early && live.meat >= t - settings.early && live.meat < t){ fired.early = 1; alarm(`Nearly there: ${live.meat.toFixed(0)}°C of ${t}°C`); }
   if (!fired.target && live.meat >= t){ fired.target = 1; alarm(`Ready: ${live.meat.toFixed(0)}°C. Take it out to rest.`); }
   const sf = safetyStatus(cook); if (sf.ok && !fired.safe && !fired.target){ fired.safe = 1; alarm(sf.text); }
+  if (!fired.batt && live.t - cook.start > 5 * 3600000){ fired.batt = 1; alarm('The probe has been running 5 hours. Its battery usually lasts 5 to 6, so recharge it after this cook.'); }
   if (!fired.danger && dangerMin(cook) > settings.dangerHrs * 60){ fired.danger = 1; alarm(`Over ${settings.dangerHrs} hours between 5 and 60°C. Turn the oven up.`); }
 }
 
 // ---------- Render ----------
 let lastAdvice = {};
+let chartRange = LS.get('gp_range', 0);   // minutes shown; 0 = whole cook
+function setRange(r){ chartRange = r; LS.set('gp_range', r); document.querySelectorAll('#rng button').forEach(b => b.classList.toggle('on', +b.dataset.r === r)); render(); }
 function line(id, cls, html){ const el = $(id); el.className = 'line ' + (cls || ''); el.classList.toggle('hide', !html); el.querySelector('span').innerHTML = html || ''; }
 function eatDate(){
   if (!cook?.eatAt) return null;
@@ -430,9 +449,11 @@ function drawChart(tgt, a, pa, eta, eat){
   if (!W || !H) return;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   const g = cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
-  const src = (cook ? cook.samples : liveBuf).filter(x => x.m != null || x.o != null);
+  const now = live.t, all = (cook ? cook.samples : liveBuf).filter(x => x.m != null || x.o != null);
+  const span = chartRange ? chartRange * 60000 : Infinity;
+  const src = all.filter(x => now - x.t <= span);
   if (src.length < 2) return;
-  const now = live.t, t0 = src[0].t;
+  const t0 = chartRange ? Math.max(src[0].t, now - span) : src[0].t;
   let tEnd = now;
   const proj = [];
   if (a && pa && eta && eta !== Infinity && eta > 0 && a.k > 0){
@@ -442,17 +463,17 @@ function drawChart(tgt, a, pa, eta, eat){
   }
   if (eat && +eat > tEnd && eat - now < 6 * 3600000) tEnd = +eat + 5 * 60000;
   const vals = src.flatMap(x => [x.m, x.o]).filter(v => v != null).concat(tgt);
-  const ymax = Math.ceil((Math.max(...vals) + 5) / 25) * 25, L = 2, R = 34, T = 14, B = 16;
+  const ymax = Math.ceil((Math.max(...vals) + 5) / 25) * 25, L = 2, R = 34, T = 30, B = 16;
   const X = t => L + (t - t0) / Math.max(tEnd - t0, 1) * (W - L - R), Y = v => T + (1 - v / ymax) * (H - T - B);
   g.font = '11px Barlow, system-ui'; g.lineWidth = 1;
   const step = ymax > 150 ? 50 : 25;
   for (let v = 0; v <= ymax; v += step){ g.strokeStyle = 'rgba(255,255,255,.06)'; g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(W - R, Y(v)); g.stroke(); g.fillStyle = '#56707f'; g.fillText(v + '°', W - R + 6, Y(v) + 4); }
   // eat marker
-  if (eat && eat <= tEnd){ const x = X(eat); g.strokeStyle = 'rgba(111,211,154,.5)'; g.setLineDash([2,3]); g.beginPath(); g.moveTo(x, T); g.lineTo(x, H - B); g.stroke(); g.setLineDash([]); g.fillStyle = '#6fd39a'; g.textAlign = 'right'; g.fillText('eat ' + fmtTime(eat), x - 4, T - 2); g.textAlign = 'left'; }
+  if (eat && eat <= tEnd){ const x = X(eat); g.strokeStyle = 'rgba(111,211,154,.5)'; g.setLineDash([2,3]); g.beginPath(); g.moveTo(x, T); g.lineTo(x, H - B); g.stroke(); g.setLineDash([]); g.fillStyle = '#6fd39a'; g.textAlign = 'right'; g.fillText('eat ' + fmtTime(eat), x - 4, T + 10); g.textAlign = 'left'; }
   // target
   g.setLineDash([4,4]); g.strokeStyle = 'rgba(255,196,107,.55)'; g.beginPath(); g.moveTo(L, Y(tgt)); g.lineTo(W - R, Y(tgt)); g.stroke(); g.setLineDash([]);
   // oven
-  const path = (pts, k) => { g.beginPath(); let on = 0; for (const p of pts){ if (p[k] == null){ on = 0; continue; } on ? g.lineTo(X(p.t), Y(p[k])) : g.moveTo(X(p.t), Y(p[k])); on = 1; } };
+  const path = (pts, k) => { g.beginPath(); let on = 0, pt = 0; for (const p of pts){ if (p[k] == null || p.t - pt > 300000){ pt = p.t; if (p[k] == null){ on = 0; continue; } on = 0; } pt = p.t; on ? g.lineTo(X(p.t), Y(p[k])) : g.moveTo(X(p.t), Y(p[k])); on = 1; } };
   g.strokeStyle = '#8fc3e6'; g.lineWidth = 1.8; path(src, 'o'); g.stroke();
   // meat with fill
   const mp = src.filter(p => p.m != null);
@@ -465,9 +486,14 @@ function drawChart(tgt, a, pa, eta, eat){
   const lm = mp[mp.length-1]; g.fillStyle = '#ffc46b'; g.shadowColor = '#ff8a3d'; g.shadowBlur = 10; g.beginPath(); g.arc(X(lm.t), Y(lm.m), 3.5, 0, 7); g.fill(); g.shadowBlur = 0;
   // dial change ticks
   for (const e of (cook?.dialLog || [])){ if (e.t < t0) continue; const x = X(e.t); g.fillStyle = '#8fc3e6'; g.fillRect(x - .5, H - B - 6, 1, 6); g.fillText(e.d + '', x + 2, H - B - 1); }
-  g.fillStyle = '#56707f'; g.fillText(fmtMin((now - t0) / 60000) + ' in', L, H - 2);
-  g.fillStyle = '#8fc3e6'; g.fillText('oven', L + 2, T - 2); g.fillStyle = '#ff8a3d'; g.fillText('meat', L + 34, T - 2);
-  if (proj.length){ g.fillStyle = '#ffc46b'; g.fillText('forecast', L + 66, T - 2); }
+  // clock ticks along the bottom
+  const visMin = (tEnd - t0) / 60000, stepMin = [5,10,15,30,60,120].find(v => visMin / v <= 5) || 180;
+  g.fillStyle = '#56707f'; g.textAlign = 'center';
+  let tk = Math.ceil(t0 / (stepMin * 60000)) * stepMin * 60000;
+  for (; tk <= tEnd; tk += stepMin * 60000){ const x = X(tk); if (x < 18 || x > W - R - 18) continue; g.fillRect(x - .5, H - B, 1, 3); g.fillText(fmtTime(new Date(tk)), x, H - 2); }
+  g.textAlign = 'left';
+  g.fillStyle = '#8fc3e6'; g.fillText('oven', L + 2, 12); g.fillStyle = '#ff8a3d'; g.fillText('meat', L + 34, 12);
+  if (proj.length){ g.fillStyle = '#ffc46b'; g.fillText('forecast', L + 66, 12); }
 }
 
 // ---------- Review ----------
@@ -545,7 +571,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   });
   $('inEat').classList.toggle('hide', draft.whenH !== 0);
   $('calMeat').value = settings.calMeat; $('calOven').value = settings.calOven; $('setEarly').value = settings.early; $('setDanger').value = settings.dangerHrs;
-  if (cook) liveBuf = cook.samples.slice(-400);
+  if (cook){ splitStale(); liveBuf = cook.samples.slice(-400); }
+  document.querySelectorAll('#rng button').forEach(b => b.classList.toggle('on', +b.dataset.r === chartRange));
   renderDone();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   addEventListener('resize', () => cook && render());
