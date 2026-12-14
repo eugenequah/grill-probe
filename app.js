@@ -7,7 +7,7 @@
 // Starting estimates only; corrected per cut from your own finished cooks.
 // whole: scales k by weight^(-2/3). oven: [min, preferred, max] dial °C. rest: minutes.
 const CUTS = [
-  {id:'chk-whole', m:['blast','lowcrisp','classic'], g:'Chicken', n:'Whole chicken', t:75, s:1, k:.0065, w0:1600, whole:1, oven:[120,190,220], rest:15, p:'Thickest part of the thigh, not touching bone. Check the breast too.'},
+  {id:'chk-whole', m:['blast','blastslow','lowcrisp','classic'], g:'Chicken', n:'Whole chicken', t:75, s:1, k:.0065, w0:1600, whole:1, oven:[120,190,220], rest:15, p:'Thickest part of the thigh, not touching bone. Check the breast too.'},
   {id:'chk-thigh', m:['blast','lowcrisp','classic'], g:'Chicken', n:'Thighs', t:75, s:1, k:.0129, oven:[100,180,220], rest:5, p:'Largest thigh, in from the side, tip in the centre, clear of bone.'},
   {id:'chk-drum', m:['blast','lowcrisp','classic'], g:'Chicken', n:'Drumsticks', t:75, s:1, k:.0129, oven:[100,190,220], rest:5, p:'Largest drumstick, from the thick end, beside but not touching the bone.'},
   {id:'chk-breast', m:['blast','classic'], g:'Chicken', n:'Breast', t:75, s:1, k:.0206, oven:[120,180,220], rest:5, p:'In from the side to the centre of the thickest part.'},
@@ -148,6 +148,9 @@ const METHODS = {
   blast: {n:'Blast then roast', goal:'Crisp skin and less time in the danger zone.', build:(c, t, d) => [
     {name:'Blast', dial:BLAST, min:c.whole ? 20 : 12, tip:'Preheat fully. Pat the skin dry, oil and salt it. Keep the door shut.'},
     {name:'Roast', dial:d ?? 170, meat:t, flex:1, range:[150, 200], tip:'Leave the door shut.'}]},
+  blastslow: {n:'Blast then slow roast', goal:'Crisp start, then hours of gentle heat for tender, juicy meat.', build:(c, t, d) => [
+    {name:'Blast', dial:BLAST, min:c.whole ? 20 : 12, tip:'Preheat fully. Pat the skin dry, oil and salt it. Keep the door shut.'},
+    {name:'Slow roast', dial:d ?? 120, meat:t, flex:1, range:[110, 160], tip:'Leave the door shut. Low and steady does it.'}]},
   lowcrisp: {n:'Low and slow, crisp finish', goal:'The juiciest meat, with crisp skin at the end.', build:(c, t, d) => [
     {name:'Low roast', dial:d ?? 130, meat:t - 10, flex:1, range:[110, 160], tip:'Gentle heat keeps it juicy. Skin crisps at the end.'},
     {name:'Crisp', dial:220, meat:t, tip:'Watch the skin closely.'}]},
@@ -532,7 +535,7 @@ function render(){
   else if (eta === 0) line('lEta', 'ok', `At target. Take it out${cutById(cook.cut).rest ? ' and rest ' + cutById(cook.cut).rest + ' min' : ''}.`);
   else if (!a) line('lEta', '', 'Measuring how fast it heats. Estimate in a few minutes.');
   else if (eta === Infinity || eta == null) line('lEta', 'warn', `Not heating fast enough to reach ${t}°C.`);
-  else line('lEta', '', `About ${fmtMin(eta)} to go, rising ${a.slope.toFixed(1)}°C a minute.`);
+  else line('lEta', '', `About ${fmtMin(eta)} to go, ${a.slope >= 0 ? 'rising' : 'falling'} ${Math.abs(a.slope).toFixed(1)}°C a minute.`);
 
   let adv = m != null ? advise(a, pa, fc) : null;
   const dm = dangerMin(cook);
@@ -672,7 +675,7 @@ function importData(inp){ const f = inp.files[0]; if (!f) return; f.text().then(
 let insGroup = 'All', insX = 'avgOven', insY = 'overall';
 const NUMS = {avgOven:'Oven air (avg °C)', minutes:'Cook time (min)', pulledAt:'Out at (°C)', danger:'Minutes at 5 to 60°C', weight:'Weight (g)', rest:'Rest (min)'};
 const SCORES = {overall:'Overall', juicy:'Juiciness', crust:'Skin or crust'};
-const METHOD_COL = {blast:'#ff8a3d', lowcrisp:'#ffc46b', reverse:'#e8735a', slow:'#b48cff', crackling:'#ff6b9a', classic:'#8fc3e6'};
+const METHOD_COL = {blast:'#ff8a3d', blastslow:'#ff5f3d', lowcrisp:'#ffc46b', reverse:'#e8735a', slow:'#b48cff', crackling:'#ff6b9a', classic:'#8fc3e6'};
 function rows(){
   return cooks.filter(c => c.summary && (insGroup === 'All' || cutById(c.cut).g === insGroup)).map(c => ({
     c, t:c.start, cut:c.cutName, group:cutById(c.cut).g, method:c.method || 'classic', weight:c.weight || null,
