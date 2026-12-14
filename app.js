@@ -185,7 +185,7 @@ function simulate(phases, from, m0, k, elapsed0, air0){
 function planFor(cut, methodId, target, weight, eat){
   const meth = METHODS[methodId] || METHODS.classic, lf = learnFactor(cut.id), k = kModel(cut, weight) * lf;
   const start = live.meat != null && live.meat < 30 ? live.meat : 4;
-  const avail = (eat - Date.now()) / 60000 - cut.rest - 5;
+  const avail = (eat - Date.now()) / 60000 - cut.rest + 3;   // small tolerance so a plan stays put at its own put-in time
   let phases = meth.build(cut, target), sim = simulate(phases, 0, start, k, 0, phases[0].dial ?? 20);
   const fi = phases.findIndex(p => p.flex), late = sim.total > avail;
   if (late && fi >= 0){
