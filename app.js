@@ -662,10 +662,45 @@ function renderHistory(){
   if (!cooks.length){ h.innerHTML = '<div class="note" style="padding:12px 0">Finished cooks and your reviews show up here. The planner uses them to time the next one.</div>'; return; }
   const best = {}; for (const c of cooks) if (c.review?.overall && (!best[c.cut] || c.review.overall > best[c.cut].review.overall)) best[c.cut] = c;
   h.innerHTML = cooks.map((c, i) => { const r = c.review;
-    return `<div class="hist"><div class="m"><b>${esc(c.cutName)}</b>${c.weight ? ', ' + c.weight + ' g' : ''}${best[c.cut] === c ? ' <span style="color:var(--ember)">best so far</span>' : ''}<small>${METHODS[c.method || 'classic']?.n || ''}${c.prep ? ', ' + esc(prepSummary(c.prep)) : ''}</small>
+    return `<div class="hist"><div class="m" onclick="viewCook(${i})" style="cursor:pointer"><b>${esc(c.cutName)}</b>${c.weight ? ', ' + c.weight + ' g' : ''}${best[c.cut] === c ? ' <span style="color:var(--ember)">best so far</span>' : ''}<small>${METHODS[c.method || 'classic']?.n || ''}${c.prep ? ', ' + esc(prepSummary(c.prep)) : ''}</small>
       <small>${new Date(c.start).toLocaleDateString('en-AU', {day:'numeric', month:'short'})}, ${fmtMin(c.summary?.minutes ?? 0)}, dial ${c.dial ?? '?'}°, out at ${c.pulledAt ?? '?'}°C</small>
       <small>${r ? `${r.overall ?? '-'}/5${r.doneness ? ', ' + (r.doneness === 'right' ? 'just right' : r.doneness) : ''}${r.notes ? '. ' + esc(r.notes) : ''}` : 'Not reviewed yet'}</small></div>
       <button class="ghost" onclick="openReview(cooks[${i}])">${r ? 'Edit' : 'Review'}</button></div>`; }).join('');
+}
+// A finished cook, replayed: the same look as the cooking screen, from saved readings.
+function viewCook(i){
+  const c = cooks[i]; if (!c) return;
+  const s = c.samples.filter(x => x.m != null), last = s[s.length-1] || {}, cut = cutById(c.cut), r = c.review || {};
+  const peak = s.length ? Math.max(...s.map(x => x.m)) : null, sf = safetyStatus(c);
+  const d = new Date(c.start), endT = new Date(c.end || last.t || c.start);
+  $('vwHead').innerHTML = `<b>${esc(c.cutName)}</b>${c.weight ? ', ' + c.weight + ' g' : ''}<small>${d.toLocaleDateString('en-AU', {weekday:'short', day:'numeric', month:'short'})}, ${fmtTime(d)} to ${fmtTime(endT)}, ${METHODS[c.method || 'classic']?.n || ''}${c.prep ? ', ' + esc(prepSummary(c.prep)) : ''}</small>`;
+  $('vwMeat').textContent = (c.pulledAt ?? last.m ?? '--') + '°';
+  $('vwTiles').innerHTML = [['Peak meat', peak != null ? peak.toFixed(1) + '°' : '--'], ['Oven avg', (c.summary?.avgOven ?? '--') + '°'], ['Cook time', fmtShort(c.summary?.minutes ?? 0)]]
+    .map(([a, b]) => `<div class="tile glass"><small>${a}</small><b>${b}</b></div>`).join('');
+  $('vwLines').innerHTML = [sf.text ? `<div class="line ${sf.ok ? 'ok' : ''}"><i></i><span>${sf.text}</span></div>` : '',
+    r.overall ? `<div class="line"><i></i><span>Rated ${r.overall}/5${r.doneness ? ', ' + (r.doneness === 'right' ? 'just right' : r.doneness) : ''}${r.notes ? '. ' + esc(r.notes) : ''}</span></div>` : ''].join('');
+  go('view'); requestAnimationFrame(() => drawPast(c));
+}
+function drawPast(c){
+  const cv = $('vwChart'), dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
+  cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0);
+  const src = c.samples.filter(x => x.m != null || x.o != null); if (src.length < 2) return;
+  const t0 = src[0].t, tEnd = src[src.length-1].t, vals = src.flatMap(x => [x.m, x.o]).filter(v => v != null).concat(c.target);
+  const ymax = Math.ceil((Math.max(...vals) + 5) / 25) * 25, L = 2, R = 34, T = 18, B = 16;
+  const X = t => L + (t - t0) / Math.max(tEnd - t0, 1) * (W - L - R), Y = v => T + (1 - v / ymax) * (H - T - B);
+  g.font = '11px Barlow, system-ui'; g.lineWidth = 1;
+  for (let v = 0; v <= ymax; v += ymax > 150 ? 50 : 25){ g.strokeStyle = 'rgba(255,255,255,.06)'; g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(W - R, Y(v)); g.stroke(); g.fillStyle = '#56707f'; g.fillText(v + '°', W - R + 6, Y(v) + 4); }
+  g.setLineDash([4,4]); g.strokeStyle = 'rgba(255,196,107,.55)'; g.beginPath(); g.moveTo(L, Y(c.target)); g.lineTo(W - R, Y(c.target)); g.stroke(); g.setLineDash([]);
+  const path = k => { g.beginPath(); let on = 0, pt = 0; for (const p of src){ if (p[k] == null || p.t - pt > 300000){ pt = p.t; if (p[k] == null){ on = 0; continue; } on = 0; } pt = p.t; on ? g.lineTo(X(p.t), Y(p[k])) : g.moveTo(X(p.t), Y(p[k])); on = 1; } };
+  g.strokeStyle = '#8fc3e6'; g.lineWidth = 1.8; path('o'); g.stroke();
+  const mp = src.filter(p => p.m != null), grd = g.createLinearGradient(0, T, 0, H - B); grd.addColorStop(0, 'rgba(255,138,61,.35)'); grd.addColorStop(1, 'rgba(255,138,61,0)');
+  g.beginPath(); g.moveTo(X(mp[0].t), Y(0)); for (const p of mp) g.lineTo(X(p.t), Y(p.m)); g.lineTo(X(mp[mp.length-1].t), Y(0)); g.closePath(); g.fillStyle = grd; g.fill();
+  g.strokeStyle = '#ff8a3d'; g.lineWidth = 2.4; path('m'); g.stroke();
+  for (const e of (c.dialLog || [])){ if (e.t < t0) continue; const x = X(e.t); g.fillStyle = '#8fc3e6'; g.fillRect(x - .5, H - B - 6, 1, 6); g.fillText(e.d + '', x + 2, H - B - 1); }
+  const visMin = (tEnd - t0) / 60000, stepMin = [5,10,15,30,60,120].find(v => visMin / v <= 5) || 180;
+  g.fillStyle = '#56707f'; g.textAlign = 'center';
+  for (let tk = Math.ceil(t0 / (stepMin * 60000)) * stepMin * 60000; tk <= tEnd; tk += stepMin * 60000){ const x = X(tk); if (x < 18 || x > W - R - 18) continue; g.fillRect(x - .5, H - B, 1, 3); g.fillText(fmtTime(new Date(tk)), x, H - 2); }
+  g.textAlign = 'left'; g.fillStyle = '#8fc3e6'; g.fillText('oven', L + 2, 11); g.fillStyle = '#ff8a3d'; g.fillText('meat', L + 34, 11);
 }
 function exportData(){ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({version:2, cooks})], {type:'application/json'})); a.download = 'probe-cooks.json'; a.click(); }
 function importData(inp){ const f = inp.files[0]; if (!f) return; f.text().then(t => { const ids = new Set(cooks.map(c => c.id)); let n = 0;
@@ -775,9 +810,9 @@ function exportCSV(){
 function go(p){
   page = p;
   const panel = p === 'cook' ? (cook ? 'live' : 'plan') : p;
-  for (const id of ['plan','live','review','history','insights','settings']) $('p-' + id).classList.toggle('hide', id !== panel);
-  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.p === (p === 'review' ? 'history' : p)));
-  $('title').textContent = {plan:'Plan the cook', live:'Cooking', review:'How did it go?', history:'History', insights:'Insights', settings:'Settings'}[panel];
+  for (const id of ['plan','live','review','history','view','insights','settings']) $('p-' + id).classList.toggle('hide', id !== panel);
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.p === (p === 'review' || p === 'view' ? 'history' : p)));
+  $('title').textContent = {plan:'Plan the cook', live:'Cooking', review:'How did it go?', history:'History', view:'Past cook', insights:'Insights', settings:'Settings'}[panel];
   if (panel === 'insights') renderInsights();
   if (panel === 'history') renderHistory();
   if (panel === 'settings') $('ovenModel').textContent = ovenModelText();

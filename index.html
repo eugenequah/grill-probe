@@ -200,6 +200,15 @@ nav button.on{color:var(--ink)}
     <button class="cta" onclick="saveReview()">Save review</button>
   </section>
 
+  <section class="panel hide" id="p-view">
+    <div class="hist" style="padding:0;border:0"><div class="m" id="vwHead"></div></div>
+    <div class="dial" style="margin:4px 0"><div class="t" id="vwMeat" style="font:600 clamp(40px,8dvh,64px)/1 var(--disp);color:var(--ember)"></div><div class="s">out of the oven</div></div>
+    <div class="tiles" id="vwTiles"></div>
+    <div class="feed" id="vwLines"></div>
+    <div class="chart"><canvas id="vwChart"></canvas></div>
+    <button class="ghost" onclick="go('history')">Back to History</button>
+  </section>
+
   <section class="panel hide" id="p-history">
     <div class="scroll" style="flex:1" id="histList"></div>
     <div class="row"><button class="ghost" onclick="exportData()">Export</button><button class="ghost" onclick="$('fileImport').click()">Import</button></div>
@@ -233,6 +242,6 @@ nav button.on{color:var(--ink)}
   <button data-p="insights" onclick="go('insights')">Insights</button>
   <button data-p="settings" onclick="go('settings')">Settings</button>
 </nav>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
